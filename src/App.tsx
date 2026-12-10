@@ -1,0 +1,500 @@
+import { useEffect, useMemo, useState } from "react";
+import type { ReviewPoint } from "./types";
+import { analyse, createPoint } from "./engine/classify";
+import {
+  formatChecklistGroups,
+  generateBrief,
+  generateChecklistGroups,
+  generateQuestions,
+} from "./engine/generate";
+import type { OutputLang } from "./i18n/brief";
+import { splitClauses } from "./engine/normalize";
+import {
+  calculateReadiness,
+  detectRedFlags,
+  generateAskEmail,
+  generateAskMessage,
+  HISTORY_KEY,
+  HISTORY_MAX,
+  openQuestions,
+  READINESS_FORMULA_TEXT,
+  scopeRisk,
+  type HistoryEntry,
+} from "./engine/insights";
+import { PrintReport } from "./components/PrintReport";
+import { HistoryPage } from "./pages/HistoryPage";
+import { NewBriefPage } from "./pages/NewBriefPage";
+import { ReviewPage } from "./pages/ReviewPage";
+import { BriefPage } from "./pages/BriefPage";
+import { AskClientPage } from "./pages/AskClientPage";
+import { Stepper, type Page } from "./ui/Stepper";
+import { ThemeToggle, useTheme } from "./ui/ThemeToggle";
+import { BrandLogo, BrandMark } from "./ui/BrandLogo";
+
+const NAV: Array<{ page: Page; label: string }> = [
+  { page: "new", label: "New Brief" },
+  { page: "review", label: "Review" },
+  { page: "brief", label: "Brief" },
+  { page: "ask", label: "Ask Client" },
+  { page: "history", label: "My Briefs" },
+];
+
+const TOO_SHORT = "Paste the full client message - a few words are not enough to review.";
+
+function loadHistory(): HistoryEntry[] {
+  if (typeof localStorage === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (entry): entry is HistoryEntry =>
+          typeof entry === "object" &&
+          entry !== null &&
+          typeof (entry as HistoryEntry).request === "string" &&
+          Array.isArray((entry as HistoryEntry).points),
+      )
+      .slice(0, HISTORY_MAX);
+  } catch {
+    return [];
+  }
+}
+
+function persistHistory(entries: HistoryEntry[]) {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(entries));
+  } catch {
+    // Storage blocked or full - history is a convenience, never required.
+  }
+}
+
+export default function App() {
+  const [theme, toggleTheme] = useTheme();
+  const [page, setPage] = useState<Page>("new");
+  const [rawText, setRawText] = useState("");
+  const [analysis, setAnalysis] = useState<{ originalText: string } | null>(null);
+  const [points, setPoints] = useState<ReviewPoint[]>([]);
+  const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory());
+  const [error, setError] = useState<string | null>(null);
+  const [briefDraft, setBriefDraft] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [copyFailed, setCopyFailed] = useState<string | null>(null);
+  const [justAddedId, setJustAddedId] = useState<string | null>(null);
+  const [included, setIncluded] = useState<Record<string, boolean>>({});
+  const [savedAt, setSavedAt] = useState(new Date().toISOString());
+  const [activeHistoryId, setActiveHistoryId] = useState<string | null>(null);
+  const [outputLang, setOutputLang] = useState<OutputLang>("en");
+  const [showWhatsNew, setShowWhatsNew] = useState(false);
+
+  useEffect(() => {
+    persistHistory(history);
+  }, [history]);
+
+  const originalText = analysis?.originalText ?? "";
+  const hasAnalysis = analysis !== null;
+  const clauses = useMemo(() => splitClauses(originalText), [originalText]);
+  const generatedBrief = useMemo(() => generateBrief(points, outputLang), [points, outputLang]);
+  const checklistGroups = useMemo(() => generateChecklistGroups(points, outputLang), [points, outputLang]);
+  const filteredChecklistGroups = useMemo(
+    () =>
+      checklistGroups.map((group, index) =>
+        index === 0
+          ? { ...group, items: group.items.filter((item) => included[item.text] ?? true) }
+          : group,
+      ),
+    [checklistGroups, included],
+  );
+  const checklistText = useMemo(() => formatChecklistGroups(filteredChecklistGroups), [filteredChecklistGroups]);
+  const questions = useMemo(() => generateQuestions(points, outputLang), [points, outputLang]);
+  const askMessage = useMemo(() => generateAskMessage(points, outputLang), [points, outputLang]);
+  const askEmail = useMemo(() => generateAskEmail(points, outputLang), [points, outputLang]);
+  const asks = useMemo(() => openQuestions(points, outputLang), [points, outputLang]);
+  const flags = useMemo(() => detectRedFlags(originalText), [originalText]);
+  const toConfirm = useMemo(
+    () => points.filter((point) => point.label === "missing" || point.label === "unclear"),
+    [points],
+  );
+  const brief = briefDraft ?? generatedBrief;
+  const readiness = useMemo(() => calculateReadiness(points), [points]);
+  const score = readiness.score;
+  const risk = useMemo(() => scopeRisk(points), [points]);
+
+  const go = (next: Page) => {
+    if (next !== "new" && next !== "history" && !hasAnalysis) {
+      setPage("new");
+      return;
+    }
+    setPage(next);
+    window.scrollTo({ top: 0 });
+  };
+
+  const startAnalysis = (value: string) => {
+    if (value.trim().length < 10) {
+      setError(TOO_SHORT);
+      return;
+    }
+    const result = analyse(value);
+    setAnalysis({ originalText: result.originalText });
+    setPoints(result.points);
+    setRawText(value);
+    setError(null);
+    setJustAddedId(null);
+    setIncluded({});
+    setBriefDraft(null);
+    setCopyFailed(null);
+    const now = new Date().toISOString();
+    const entryId = `${Date.now()}`;
+    setSavedAt(now);
+    setActiveHistoryId(entryId);
+    // Save on Analyse only, one row per raw text: re-analysing moves it to the top.
+    setHistory((current) => {
+      const next = [
+        { id: entryId, savedAt: now, request: result.originalText, points: result.points, briefDraft: null },
+        ...current.filter((entry) => entry.request !== result.originalText),
+      ].slice(0, HISTORY_MAX);
+      persistHistory(next);
+      return next;
+    });
+    setPage("review");
+    window.scrollTo({ top: 0 });
+  };
+
+  const syncActiveHistory = (nextPoints: ReviewPoint[], nextBriefDraft: string | null) => {
+    setHistory((current) => {
+      const next = current.map((entry) =>
+        entry.id === activeHistoryId || entry.request === originalText
+          ? { ...entry, points: nextPoints, briefDraft: nextBriefDraft }
+          : entry,
+      );
+      persistHistory(next);
+      return next;
+    });
+  };
+
+  const startNew = () => {
+    setRawText("");
+    setAnalysis(null);
+    setPoints([]);
+    setError(null);
+    setJustAddedId(null);
+    setIncluded({});
+    setBriefDraft(null);
+    setActiveHistoryId(null);
+    setOutputLang("en");
+    setPage("new");
+    window.scrollTo({ top: 0 });
+  };
+
+  const handleUpdate = (next: ReviewPoint) => {
+    const updated = points.map((point) => (point.id === next.id ? { ...next, userEdited: true } : point));
+    setPoints(updated);
+    syncActiveHistory(updated, briefDraft);
+    setJustAddedId(null);
+  };
+
+  const handleDelete = (id: string) => {
+    const updated = points.filter((point) => point.id !== id);
+    setPoints(updated);
+    syncActiveHistory(updated, briefDraft);
+    setJustAddedId(null);
+  };
+
+  const handleAdd = () => {
+    const point = createPoint();
+    const updated = [...points, point];
+    setPoints(updated);
+    syncActiveHistory(updated, briefDraft);
+    setJustAddedId(point.id);
+  };
+
+  const handleEditBrief = (value: string) => {
+    setBriefDraft(value);
+    syncActiveHistory(points, value);
+  };
+
+  const handleCopy = async (value: string, key: string) => {
+    const markCopied = () => {
+      setCopied(key);
+      setCopyFailed(null);
+      window.setTimeout(() => setCopied((current) => (current === key ? null : current)), 2000);
+    };
+
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(value);
+        markCopied();
+        return;
+      }
+    } catch {
+      // Fallback below for restricted clipboard contexts
+    }
+
+    try {
+      const area = document.createElement("textarea");
+      area.value = value;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(area);
+      if (ok) {
+        markCopied();
+        return;
+      }
+    } catch {
+      // Both clipboard paths failed
+    }
+
+    setCopied(null);
+    setCopyFailed(key);
+  };
+
+  const openHistoryEntry = (entry: HistoryEntry) => {
+    setAnalysis({ originalText: entry.request });
+    setPoints(entry.points.map((point) => ({ ...point })));
+    setRawText(entry.request);
+    setSavedAt(entry.savedAt);
+    setActiveHistoryId(entry.id);
+    setJustAddedId(null);
+    setIncluded({});
+    setBriefDraft(entry.briefDraft ?? null);
+    setPage("review");
+    window.scrollTo({ top: 0 });
+  };
+
+  const allText = `${brief}\n\n${checklistText}\n\n${askEmail}`;
+
+  const pdfData = {
+    lang: outputLang,
+    request: originalText,
+    date: new Date(savedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" }),
+    score,
+    scoreLabel: readiness.status,
+    risk,
+    criticalGapsCount: readiness.criticalGaps.length,
+    flags,
+    points,
+    brief,
+    checklist: filteredChecklistGroups,
+    questions: asks,
+  };
+
+  const handleDownloadPdf = async () => {
+    const { exportBriefPdf } = await import("./engine/exportPdf");
+    await exportBriefPdf(pdfData);
+  };
+
+  return (
+    <div className="page min-h-dvh flex flex-col">
+      <header className="masthead no-print">
+        <div className="mx-auto max-w-6xl px-4 py-4 sm:px-6 sm:py-5 md:px-8 md:py-6">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+            <div className="shrink-0">
+              <p className="leading-none">
+                <BrandLogo />
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-3 sm:gap-4">
+              <button
+                type="button"
+                onClick={() => setShowWhatsNew((open) => !open)}
+                aria-expanded={showWhatsNew}
+                className="masthead-link px-1 sm:px-2"
+              >
+                What&apos;s new in Round 2
+              </button>
+              <ThemeToggle theme={theme} onToggle={toggleTheme} />
+            </div>
+          </div>
+
+          <div className="mt-4 border-t pt-3 masthead-rule sm:mt-5">
+            <nav aria-label="Pages">
+              <ul className="flex flex-wrap gap-x-4 gap-y-2 sm:gap-x-6">
+                {NAV.map((item) => {
+                  const active = page === item.page;
+                  const disabled = item.page !== "new" && item.page !== "history" && !hasAnalysis;
+                  return (
+                    <li key={item.page}>
+                      <button
+                        type="button"
+                        aria-current={active ? "page" : undefined}
+                        disabled={disabled}
+                        onClick={() => (item.page === "new" ? startNew() : go(item.page))}
+                        className={`masthead-link ${active ? "masthead-link-active" : ""} ${
+                          disabled ? "cursor-not-allowed opacity-40" : ""
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+          </div>
+        </div>
+      </header>
+
+      <div className="no-print border-b border-line bg-surface">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 md:px-8">
+          <Stepper page={page} hasAnalysis={hasAnalysis} onStep={go} />
+        </div>
+      </div>
+
+      <main id="content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8 md:px-8 md:py-12">
+        {showWhatsNew ? (
+          <section aria-label="What changed in Round 2" className="mb-8 border border-black bg-surface p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+              <h2 className="text-h2">What&apos;s new in Round 2</h2>
+              <button
+                type="button"
+                onClick={() => setShowWhatsNew(false)}
+                className="btn-quiet"
+              >
+                Close
+              </button>
+            </div>
+            <ul className="mt-4 list-disc space-y-2 pl-5 text-small text-ink">
+              <li>
+                <strong>Clear, checkable Readiness Score:</strong> {READINESS_FORMULA_TEXT}
+              </li>
+              <li>
+                <strong>Hindi / Kannada briefs + PDFs:</strong> Translates fixed Brief, Checklist, <code>@react-pdf/renderer</code> PDFs, and WhatsApp questions into English, हिन्दी, or ಕನ್ನಡ while keeping original client quotes verbatim.
+              </li>
+              <li>
+                <strong>Future-scope guard &mdash; future wishes never become Confirmed:</strong> Phrases like <code>mobile app later</code> or <code>online payment later</code> stay Unclear in Scope so optional future ideas are never confirmed prematurely.
+              </li>
+            </ul>
+          </section>
+        ) : null}
+
+        <div className="grid grid-cols-12 gap-8">
+          <div className="col-span-12">
+            {page === "new" ? (
+              <NewBriefPage
+                text={rawText}
+                error={error}
+                onChange={(value) => {
+                  setRawText(value);
+                  if (error) setError(null);
+                }}
+                onClear={() => {
+                  setRawText("");
+                  setError(null);
+                }}
+                onAnalyse={() => startAnalysis(rawText)}
+                onRunDemo={(demoText) => startAnalysis(demoText)}
+                onHome={() => go("history")}
+              />
+            ) : null}
+
+            {page === "review" ? (
+              <ReviewPage
+                originalText={originalText}
+                points={points}
+                clauses={clauses}
+                flags={flags}
+                justAddedId={justAddedId}
+                onUpdate={handleUpdate}
+                onDelete={handleDelete}
+                onAdd={handleAdd}
+                onDownloadPdf={() => void handleDownloadPdf()}
+                onBack={() => go("new")}
+                onContinue={() => go("brief")}
+              />
+            ) : null}
+
+            {page === "brief" ? (
+              <BriefPage
+                brief={brief}
+                onEditBrief={handleEditBrief}
+                checklist={checklistGroups}
+                toConfirm={toConfirm}
+                included={included}
+                onToggle={(key) => setIncluded((current) => ({ ...current, [key]: !(current[key] ?? true) }))}
+                copied={copied}
+                copyFailed={copyFailed}
+                onCopy={(value, key) => void handleCopy(value, key)}
+                allText={allText}
+                lang={outputLang}
+                onChangeLang={setOutputLang}
+                onDownloadPdf={() => void handleDownloadPdf()}
+                onBack={() => go("review")}
+                onContinue={() => go("ask")}
+              />
+            ) : null}
+
+            {page === "ask" ? (
+              <AskClientPage
+                message={askMessage}
+                email={askEmail}
+                questions={asks}
+                pdfData={pdfData}
+                lang={outputLang}
+                onChangeLang={setOutputLang}
+                copied={copied}
+                copyFailed={copyFailed}
+                onCopy={(value, key) => void handleCopy(value, key)}
+                onBack={() => go("brief")}
+                onStartNew={startNew}
+              />
+            ) : null}
+
+            {page === "history" ? (
+              <HistoryPage
+                entries={history}
+                onOpen={openHistoryEntry}
+                onDelete={(id) => setHistory((current) => current.filter((entry) => entry.id !== id))}
+                onClearHistory={() => setHistory([])}
+                onNewBrief={startNew}
+              />
+            ) : null}
+          </div>
+        </div>
+
+        {page !== "history" ? (
+          <div className="mt-16 grid grid-cols-12 gap-8 border-t border-line pt-4">
+            <p className="col-span-12 text-small text-muted md:col-span-8">
+              BriefReady never invents a requirement: no quote, no Confirmed.
+            </p>
+            {hasAnalysis ? (
+              <p className="col-span-12 text-small tabular-nums text-muted md:col-span-4 md:text-right">
+                Score {score}/100 &middot; {readiness.status} &middot; Risk {risk.level}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </main>
+
+      <footer className="border-t border-line">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-6 py-4 md:px-8">
+          <p className="inline-flex items-center gap-2 text-small text-muted">
+            <BrandMark className="h-3.5 w-auto shrink-0" />
+            <span>Workspace &middot; Team Axovent (Samarth Kulkarni &amp; Nagaraj Kamatagi)</span>
+          </p>
+          <p className="text-small text-muted">Briefs are saved in this browser only. No account, nothing leaves the page.</p>
+        </div>
+      </footer>
+
+      {hasAnalysis ? (
+        <PrintReport
+          lang={outputLang}
+          request={originalText}
+          date={new Date(savedAt).toLocaleDateString()}
+          score={score}
+          scoreLabel={readiness.status}
+          risk={risk}
+          points={points}
+          brief={brief}
+          checklist={filteredChecklistGroups}
+          questions={questions}
+        />
+      ) : null}
+    </div>
+  );
+}

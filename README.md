@@ -26,9 +26,9 @@ Unclear or Missing and shown as "To be confirmed" - never presented as a fact.
 ## Completed Features
 
 - **Paste + Analyse** (`NewBriefPage.tsx`): Paste up to 5000 characters, use 4 sample prompt chips, or launch 3 one-click Demo requests (`DEMO_REQUESTS`).
-- **Deterministic Extraction & Vague-Term Engine** (`src/engine/`): Separates points into **Confirmed** (with exact substring quote), **Unclear** (vague terms, comparisons like `"like WhatsApp"`, relative dates like `"by tomorrow"`), and **Missing** (checklist decisions).
+- **Deterministic Extraction & Future-Scope Guard** (`src/engine/`): Separates points into **Confirmed** (with exact substring quote), **Unclear** (vague terms, comparisons like `"like WhatsApp"`, relative dates like `"by tomorrow"`, future wishes like `"mobile app later"`), and **Missing** (checklist decisions). Also normalises budgets to `₹50,000` and extracts `Location`, `Technical` (`domain and hosting`), and `Content` (`photos of my cakes`).
 - **Citation Validator** (`enforceCitations()`): Downgrades any non-Missing point without an exact substring quote to Missing.
-- **Interactive Review** (`ReviewPage.tsx`, `PointCard.tsx`): Edit, relabel (with quote validation and clause picker), delete, or add points; live **Readiness Score** (0–100), **Scope Creep Risk** (Low/Medium/High), and **Red Flag Detector**.
+- **Interactive Review** (`ReviewPage.tsx`, `PointCard.tsx`): Edit, relabel (with quote validation and clause picker), delete, or add points; live **Weighted Evidence-Based Readiness Score** (0–100 with Critical-gap overrides), **Scope Creep Risk** (`Low` / `Medium` / `High`), critical-decision counter, and **Red Flag Detector**.
 - **Brief, Checklist & Out-of-Scope Lock** (`BriefPage.tsx`): Editable brief, deliverables checklist, and `"Not Included Until Confirmed"` list covering both Missing and Unclear points, plus Copy Brief / Copy All.
 - **Ask Client & WhatsApp (`wa.me`)** (`AskClientPage.tsx`): Top 5 P0/P1/P2 prioritised questions formatted for WhatsApp and Email with one-click copy, `+91` Indian mobile validation, direct `wa.me` send link, and honest **Share Brief PDF** (Web Share API on mobile, download + attach steps on desktop).
 - **Multi-Language Output (`en` / `hi` / `kn`)** (`src/i18n/brief.ts`): Switch PDF and WhatsApp/Email output between **English**, **हिन्दी**, and **ಕನ್ನಡ** using a curated deterministic dictionary while keeping original client quotes untouched.
@@ -78,28 +78,33 @@ Everything is deterministic TypeScript under `src/engine`. There is no model cal
 
 ## Files
 
-```
+```text
+public/
+  favicon.ico  favicon.svg  logo-mark.png  logo-full.png
+  fonts/                   NotoSansDevanagari & NotoSansKannada (Regular/Bold TTF)
 src/
-  main.tsx  App.tsx        one page, two columns, no sign-up
-  types.ts                 Label, ReviewPoint, Analysis (used verbatim)
+  main.tsx  App.tsx        state-driven pages, masthead, What's new panel, footer
+  types.ts                 Label, ReviewPoint, Analysis
+  i18n/
+    brief.ts               curated en / hi / kn dictionary, reasons, and questions
   engine/
     normalize.ts           clause splitting, quote lookup, span masking
-    extractors.ts          deliverable, pages, features, dates, responsibilities, budget, revisions
+    extractors.ts          deliverables, pages, features, future wishes, dates, budgets, location, domain/hosting
     vagueTerms.ts          vague-term dictionary + scanner
-    checklist.ts           the standard decisions and their priority order
+    checklist.ts           standard decisions and P0/P1/P2 priority order
     classify.ts            analyse(), enforceCitations(), relabel guard
-    generate.ts            generateBrief / generateChecklist / generateQuestions
-    __tests__/analyse.test.ts
+    generate.ts            generateBrief / generateChecklistGroups / generateQuestions
+    insights.ts            calculateReadiness(), scopeRisk(), detectRedFlags(), WhatsApp/Email ask-back
+    exportPdf.tsx          @react-pdf/renderer branded A4 PDF generator (lazy-loaded)
+    __tests__/             analyse.test.ts (43 tests), insights.test.ts (31 tests)
   components/
-    PrintReport.tsx (print-only PDF report)
+    PrintReport.tsx        print-only fallback report
+    __tests__/             render.test.ts (22 tests)
   pages/
     NewBriefPage.tsx  ReviewPage.tsx  BriefPage.tsx  AskClientPage.tsx  HistoryPage.tsx
   ui/
-    Button.tsx (PrimaryButton / SecondaryButton / success / quiet)
-    Card.tsx (Card, PageHeader, Pill, EmptyState)
-    ScoreRing.tsx (ScoreRing, RiskBadge)  PointCard.tsx  Stepper.tsx
-    ThemeToggle.tsx (dark mode toggle + useTheme)
-  data/samples.ts          the five test samples, the four prompt chips, and the three demo requests
+    BrandLogo.tsx  Button.tsx  Card.tsx  PointCard.tsx  ScoreRing.tsx  Stepper.tsx  ThemeToggle.tsx
+  data/samples.ts          5 test samples, 4 prompt chips, and 3 one-click demo requests
 ```
 
 ## Structure
@@ -125,18 +130,19 @@ Colors `navy` (primary black), `accent #DC2626`, `page #F5F5F5`, `surface #FFFFF
 type `h1` 60/700, `h2` 24/700, `body` 16/400, `small` 14/400, `lead` 20/400; zero radius, no shadow,
 12-column grids, 48px buttons. Buttons, pills, cards and empty states come only from `src/ui`.
 
-## Phase 2 rules (`src/engine/insights.ts`)
+## Scoring & Output Rules (`src/engine/insights.ts`)
 
 - **Readiness score**: `round(100 * sum(weight * evidence) / sum(weight))` where Confirmed = `1.0`, Unclear = `0.25`, Missing = `0.0`; Critical (`Deliverable`, `Features`, `Budget`) = `3`, Important (`Content`, `Deadline`, `Technical`, `Revisions`, `Approval`, `Pages`, `Definition of done`) = `2`, Optional (`Style`, `Location`) = `1`.
   Critical-gap override: any Critical Missing → `Not Ready` (`High` risk); any Critical Unclear → `Needs Clarification` (`Medium` risk); else `>= 85` `Ready to quote` (`Low`), `65–84` `Needs Clarification` (`Medium`), `< 65` `Not Ready` (`High`).
-- **Scope creep risk**: Derived directly from `calculateReadiness()` so `"Ready to quote"` never appears with `High` risk.
+  Frozen demo scores: **17 / 26 / 61**.
+- **Scope creep risk**: Derived directly from `calculateReadiness()` (`High` / `Medium` / `Low`), so `"Ready to quote"` never appears with `High` risk.
 - **Red flags**: exact phrases (asap, quickly, urgent, cheap, low budget, no budget, unlimited
   revisions, exposure, free, do it fast, as soon as possible), matched case-insensitively and quoted
   from the request. A longer phrase wins over the phrase it contains.
 - **Ask-back**: the top 5 open questions in checklist priority order (P0 before quoting, P1 before
-  starting, P2 early), for WhatsApp and for email.
-- **History**: the last 5 analysed briefs in `localStorage` under `briefready_history`, newest first.
-- **PDF**: `@react-pdf/renderer` (`src/engine/exportPdf.tsx`) generates a branded, multi-page A4 `.pdf` download directly in the browser, with `PrintReport.tsx` kept as a `@media print` fallback.
+  starting, P2 early), for WhatsApp (`+91` `wa.me` link) and for Email.
+- **History**: the last 5 analysed briefs in `localStorage` under `briefready_history` (with `DD/MM/YYYY` dates and edit sync), newest first.
+- **PDF**: `@react-pdf/renderer` (`src/engine/exportPdf.tsx`) generates a branded, multi-page A4 `.pdf` download directly in the browser in `en`, `hi`, and `kn`, with `PrintReport.tsx` kept as a `@media print` fallback.
 
 ## Samples and expected results
 
@@ -148,8 +154,7 @@ type `h1` 60/700, `h2` 24/700, `body` 16/400, `small` 14/400, `lead` 20/400; zer
 | 4 | "Post daily on Instagram for my shop, good quality reels etc." | good quality and etc. Unclear; duration, filming, approval, topics Missing |
 | 5 | "Build an app like WhatsApp but simple, ASAP" | no feature Confirmed from "like WhatsApp"; simple and ASAP Unclear; features, platform and deadline asked |
 
-The suite in `src/engine/__tests__/analyse.test.ts` asserts these outcomes, checks that every Confirmed and
-Unclear quote is an exact substring of its input, and checks that no unquoted fact can reach the brief.
+The Vitest suite (**96/96 passing tests** across `analyse.test.ts`, `insights.test.ts`, and `render.test.ts`) asserts these outcomes, checks that every Confirmed and Unclear quote is an exact substring of its input, checks that no unquoted fact can reach the brief, and verifies weighted readiness scores and `en`/`hi`/`kn` PDF generation.
 
 ## Deploy
 

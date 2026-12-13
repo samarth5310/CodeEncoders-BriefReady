@@ -316,4 +316,9 @@
     margin-left: 14pt;
     list-style: disc;
   }
+
+  .print-report section {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
 }

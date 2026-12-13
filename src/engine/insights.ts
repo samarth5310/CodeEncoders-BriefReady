@@ -18,7 +18,7 @@ export const PRIORITY_WEIGHTS: Record<PriorityLevel, number> = {
   optional: 1,
 };
 
-const CATEGORY_PRIORITY_LEVEL: Record<string, PriorityLevel> = {
+export const CATEGORY_PRIORITY_LEVEL: Record<string, PriorityLevel> = {
   Deliverable: "critical",
   Features: "critical",
   Budget: "critical",
@@ -30,15 +30,17 @@ const CATEGORY_PRIORITY_LEVEL: Record<string, PriorityLevel> = {
   Pages: "important",
   "Definition of done": "important",
   Platform: "important",
+  Files: "important",
+  Usage: "important",
   Topics: "important",
   Footage: "important",
   Duration: "important",
-  Files: "important",
-  Usage: "important",
   Style: "optional",
   Location: "optional",
   Scope: "optional",
   Quality: "optional",
+  Audience: "optional",
+  Format: "optional",
   Custom: "optional",
 };
 
@@ -61,20 +63,36 @@ export interface ReadinessResult {
 }
 
 /**
- * Weighted evidence-based readiness score and status.
- * R = round((sum(w_i * s_i) / sum(w_i)) * 100) across all applicable points in the checklist.
+ * Weighted evidence-based readiness score and status, aggregated per category (not per point).
+ * Each category counts once with weight w_c; its evidence s_c is the mean of STATUS_POINTS across its points.
+ * R = round((sum(w_c * s_c) / sum(w_c)) * 100) across all applicable categories.
  * Critical-gap override: any Critical Missing -> Not Ready / High; any Critical Unclear -> Needs Clarification / Medium.
  */
 export function calculateReadiness(points: ReviewPoint[]): ReadinessResult {
-  const totalWeight = points.reduce((sum, point) => sum + PRIORITY_WEIGHTS[pointPriority(point.category)], 0);
+  if (points.length === 0) {
+    return { score: 0, status: "Not Ready", risk: "High", criticalGaps: [], earnedWeight: 0, totalWeight: 0 };
+  }
+
+  const byCategory = new Map<string, ReviewPoint[]>();
+  for (const point of points) {
+    const group = byCategory.get(point.category);
+    if (group) group.push(point);
+    else byCategory.set(point.category, [point]);
+  }
+
+  let totalWeight = 0;
+  let earnedWeight = 0;
+  for (const [category, items] of byCategory.entries()) {
+    const weight = PRIORITY_WEIGHTS[pointPriority(category)];
+    const avgEvidence = items.reduce((sum, item) => sum + STATUS_POINTS[item.label], 0) / items.length;
+    totalWeight += weight;
+    earnedWeight += weight * avgEvidence;
+  }
+
   if (totalWeight === 0) {
     return { score: 0, status: "Not Ready", risk: "High", criticalGaps: [], earnedWeight: 0, totalWeight: 0 };
   }
 
-  const earnedWeight = points.reduce(
-    (sum, point) => sum + PRIORITY_WEIGHTS[pointPriority(point.category)] * STATUS_POINTS[point.label],
-    0,
-  );
   const score = Math.round((earnedWeight / totalWeight) * 100);
   const criticalGaps = points.filter(
     (point) => pointPriority(point.category) === "critical" && point.label !== "confirmed",

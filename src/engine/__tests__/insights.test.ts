@@ -11,6 +11,7 @@ import {
 } from "../../i18n/brief";
 import {
   calculateReadiness,
+  CATEGORY_PRIORITY_LEVEL,
   detectRedFlags,
   generateAskEmail,
   generateAskMessage,
@@ -80,14 +81,20 @@ describe("readiness score (weighted evidence-based)", () => {
 
   it("3. critical-gap test: weighted score >= 90 with 1 Critical Missing => Not Ready, Risk High", () => {
     const list: ReviewPoint[] = [
-      ...Array.from({ length: 10 }, (_, i) => ({
-        id: `f${i}`,
-        category: "Features",
-        title: `F${i}`,
-        label: "confirmed" as const,
-        quote: "x",
-      })),
-      { id: "b", category: "Budget", title: "Budget", label: "missing" }, // Critical Missing (weight 3 out of 33 => score 91)
+      { id: "d", category: "Deliverable", title: "Website", label: "confirmed", quote: "website" }, // 3
+      { id: "f", category: "Features", title: "Form", label: "confirmed", quote: "form" }, // 3
+      { id: "c", category: "Content", title: "Client", label: "confirmed", quote: "text" }, // 2
+      { id: "dl", category: "Deadline", title: "Date", label: "confirmed", quote: "20 Jan" }, // 2
+      { id: "t", category: "Technical", title: "Hosting", label: "confirmed", quote: "hosting" }, // 2
+      { id: "r", category: "Revisions", title: "2", label: "confirmed", quote: "2 revisions" }, // 2
+      { id: "a", category: "Approval", title: "Client", label: "confirmed", quote: "approval" }, // 2
+      { id: "p", category: "Pages", title: "5", label: "confirmed", quote: "5 pages" }, // 2
+      { id: "dd", category: "Definition of done", title: "Handover", label: "confirmed", quote: "handover" }, // 2
+      { id: "pl", category: "Platform", title: "Web", label: "confirmed", quote: "web" }, // 2
+      { id: "fi", category: "Files", title: "PDF", label: "confirmed", quote: "pdf" }, // 2
+      { id: "u", category: "Usage", title: "Web", label: "confirmed", quote: "web" }, // 2
+      { id: "tp", category: "Topics", title: "Bakery", label: "confirmed", quote: "bakery" }, // 2
+      { id: "b", category: "Budget", title: "Budget", label: "missing" }, // Critical Missing (28 / 31 = 90)
     ];
     const res = calculateReadiness(list);
     expect(res.score).toBeGreaterThanOrEqual(90);
@@ -98,19 +105,32 @@ describe("readiness score (weighted evidence-based)", () => {
 
   it("4. critical-unclear test: no Critical Missing, 1 Critical Unclear, score >= 85 => Needs Clarification, Risk Medium", () => {
     const list: ReviewPoint[] = [
-      ...Array.from({ length: 10 }, (_, i) => ({
-        id: `f${i}`,
-        category: "Features",
-        title: `F${i}`,
-        label: "confirmed" as const,
-        quote: "x",
-      })),
-      { id: "b", category: "Budget", title: "Budget", label: "unclear", quote: "cheap" }, // 30.75 / 33 = 93
+      { id: "d", category: "Deliverable", title: "Website", label: "confirmed", quote: "website" }, // 3
+      { id: "f", category: "Features", title: "Form", label: "confirmed", quote: "form" }, // 3
+      { id: "c", category: "Content", title: "Client", label: "confirmed", quote: "text" }, // 2
+      { id: "dl", category: "Deadline", title: "Date", label: "confirmed", quote: "20 Jan" }, // 2
+      { id: "t", category: "Technical", title: "Hosting", label: "confirmed", quote: "hosting" }, // 2
+      { id: "r", category: "Revisions", title: "2", label: "confirmed", quote: "2 revisions" }, // 2
+      { id: "a", category: "Approval", title: "Client", label: "confirmed", quote: "approval" }, // 2
+      { id: "p", category: "Pages", title: "5", label: "confirmed", quote: "5 pages" }, // 2
+      { id: "b", category: "Budget", title: "Budget", label: "unclear", quote: "cheap" }, // 18.75 / 21 = 89
     ];
     const res = calculateReadiness(list);
     expect(res.score).toBeGreaterThanOrEqual(85);
     expect(res.status).toBe("Needs Clarification");
     expect(res.risk).toBe("Medium");
+  });
+
+  it("aggregates Features per category (weight 3 once) and publishes all category weights", () => {
+    const appPoints = points(APP); // 4 confirmed Features points must count as weight 3 once, not 12
+    const res = calculateReadiness(appPoints);
+    expect(res.totalWeight).toBe(22);
+    expect(res.earnedWeight).toBe(10);
+    expect(res.score).toBe(45);
+
+    for (const cat of ["Platform", "Scope", "Files", "Usage", "Audience", "Duration", "Topics", "Format"]) {
+      expect(CATEGORY_PRIORITY_LEVEL[cat], cat).toBeDefined();
+    }
   });
 
   it("5. ready test: all Critical Confirmed, score >= 85 => Ready to quote, Risk Low", () => {
@@ -262,10 +282,10 @@ describe("demo requests", () => {
     expect(results[2].flags).toBe(0);
   });
 
-  it("7. demo freeze test: running all 3 demos twice returns identical scores (17, 26, 61)", () => {
+  it("7. demo freeze test: running all 3 demos twice returns identical scores (17, 26, 45)", () => {
     const first = [WORKED, LOGO, APP].map((text) => readinessScore(points(text)));
     const second = [WORKED, LOGO, APP].map((text) => readinessScore(points(text)));
-    expect(first).toEqual([17, 26, 61]);
+    expect(first).toEqual([17, 26, 45]);
     expect(second).toEqual(first);
   });
 

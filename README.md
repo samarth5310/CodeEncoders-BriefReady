@@ -132,9 +132,13 @@ type `h1` 60/700, `h2` 24/700, `body` 16/400, `small` 14/400, `lead` 20/400; zer
 
 ## Scoring & Output Rules (`src/engine/insights.ts`)
 
-- **Readiness score**: `round(100 * sum(weight * evidence) / sum(weight))` where Confirmed = `1.0`, Unclear = `0.25`, Missing = `0.0`; Critical (`Deliverable`, `Features`, `Budget`) = `3`, Important (`Content`, `Deadline`, `Technical`, `Revisions`, `Approval`, `Pages`, `Definition of done`) = `2`, Optional (`Style`, `Location`) = `1`.
-  Critical-gap override: any Critical Missing → `Not Ready` (`High` risk); any Critical Unclear → `Needs Clarification` (`Medium` risk); else `>= 85` `Ready to quote` (`Low`), `65–84` `Needs Clarification` (`Medium`), `< 65` `Not Ready` (`High`).
-  Frozen demo scores: **17 / 26 / 61**.
+- **Readiness score**: `round(100 * sum(w_c * s_c) / sum(w_c))`, **aggregated per category** (each category counted once; `s_c` is the mean of `Confirmed = 1.0`, `Unclear = 0.25`, `Missing = 0.0` across points in that category).
+  - **Published weight table (`CATEGORY_PRIORITY_LEVEL`):**
+    - **Critical (`3`):** `Deliverable`, `Features`, `Budget`
+    - **Important (`2`):** `Content`, `Deadline`, `Technical`, `Revisions`, `Approval`, `Pages`, `Definition of done`, `Platform`, `Files`, `Usage`, `Topics`, `Footage`, `Duration`
+    - **Optional (`1`):** `Style`, `Location`, `Scope`, `Quality`, `Audience`, `Format`, `Custom`
+  - **Critical-gap override:** any Critical Missing → `Not Ready` (`High` risk); any Critical Unclear → `Needs Clarification` (`Medium` risk); else `>= 85` `Ready to quote` (`Low`), `65–84` `Needs Clarification` (`Medium`), `< 65` `Not Ready` (`High`).
+  - **Frozen demo scores:** **17 / 26 / 45** (`Demo 1`: `3.75/22 = 17`, `Demo 2`: `4.5/17 = 26`, `Demo 3`: `10/22 = 45`).
 - **Scope creep risk**: Derived directly from `calculateReadiness()` (`High` / `Medium` / `Low`), so `"Ready to quote"` never appears with `High` risk.
 - **Red flags**: exact phrases (asap, quickly, urgent, cheap, low budget, no budget, unlimited
   revisions, exposure, free, do it fast, as soon as possible), matched case-insensitively and quoted

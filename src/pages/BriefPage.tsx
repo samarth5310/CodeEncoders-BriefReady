@@ -1,6 +1,5 @@
 import type { ReviewPoint } from "../types";
 import type { ChecklistGroup } from "../engine/generate";
-import { READINESS_FORMULA_TEXT } from "../engine/insights";
 import { BRIEF_I18N, OUTPUT_LANGUAGES, translatePointTitle, type OutputLang } from "../i18n/brief";
 import { Card, PageHeader } from "../ui/Card";
 import { PrimaryButton, SecondaryButton } from "../ui/Button";
@@ -57,7 +56,7 @@ export function BriefPage({
     <div>
       <PageHeader
         title="Brief"
-        subtitle="Confirmed details only. Everything else reads To Be Confirmed."
+        subtitle={t.briefSubtitle}
         actions={
           <div className="flex flex-wrap items-center gap-3">
             {onChangeLang ? (
@@ -77,7 +76,7 @@ export function BriefPage({
                 ))}
               </div>
             ) : null}
-            <SecondaryButton onClick={onDownloadPdf}>Download PDF</SecondaryButton>
+            <SecondaryButton onClick={onDownloadPdf}>{t.downloadPdf}</SecondaryButton>
           </div>
         }
       />
@@ -86,7 +85,7 @@ export function BriefPage({
         <div className="grid grid-cols-12 gap-8">
           <div className="col-span-12 md:col-span-8">
             <h2 className="text-h2">{t.suggestedBrief}</h2>
-            <p className="mt-1 text-small text-muted">Editable - wording only, never new facts</p>
+            <p className="mt-1 text-small text-muted">{t.editableWordingOnly}</p>
             <label htmlFor="brief-text" className="sr-only">
               Suggested brief
             </label>
@@ -105,7 +104,7 @@ export function BriefPage({
 
           <div className="col-span-12 md:col-span-4">
             <p className="eyebrow">{t.included}</p>
-            <p className="mt-1 text-small text-muted">Confirmed work only.</p>
+            <p className="mt-1 text-small text-muted">{t.confirmedWorkOnly}</p>
             {deliverables && deliverables.items.length > 0 ? (
               <ul className="mt-3 divide-y divide-line border-y border-line">{deliverables.items.map((item, index) => {
                   const key = item.text;
@@ -130,7 +129,7 @@ export function BriefPage({
             ) : (
               <p className="mt-3 text-body text-muted">{deliverables?.empty ?? "Nothing confirmed yet."}</p>
             )}
-            <p className="mt-3 text-small text-muted">Ticking changes this checklist only, never a point&rsquo;s label.</p>
+            <p className="mt-3 text-small text-muted">{t.tickingChecklistNote}</p>
           </div>
         </div>
       </Card>
@@ -152,7 +151,7 @@ export function BriefPage({
               ))}
             </ul>
           ) : (
-            <p className="mt-3 text-body text-muted">Nothing outstanding.</p>
+            <p className="mt-3 text-body text-muted">{t.none}</p>
           )}
         </div>
       </div>
@@ -160,11 +159,11 @@ export function BriefPage({
       <div className="mt-8 flex flex-wrap items-center gap-3">
         <SecondaryButton onClick={() => onCopy(brief, "brief")}>
           <CopyIcon />
-          {copied === "brief" ? "Copied" : "Copy Brief"}
+          {copied === "brief" ? "Copied" : t.copyBrief}
         </SecondaryButton>
         <PrimaryButton onClick={() => onCopy(allText, "all")}>
           <CopyIcon />
-          {copied === "all" ? "Copied" : "Copy All"}
+          {copied === "all" ? "Copied" : t.copyAll}
         </PrimaryButton>
         {copied === "brief" || copied === "all" ? (
           <span role="status" className="text-small font-medium text-ok">
@@ -172,7 +171,7 @@ export function BriefPage({
           </span>
         ) : null}
       </div>
-      <p className="mt-4 text-small text-muted">{READINESS_FORMULA_TEXT}</p>
+      <p className="mt-4 text-small text-muted">{t.formulaText}</p>
       <span className="sr-only" aria-live="polite">
         {copied === "brief" || copied === "all" ? "Copied" : copyFailed === "all" ? "Copy failed" : ""}
       </span>

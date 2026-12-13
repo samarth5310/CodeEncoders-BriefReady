@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { PdfReportData } from "../engine/exportPdf";
 import type { OpenQuestion } from "../engine/insights";
-import { OUTPUT_LANGUAGES, type OutputLang } from "../i18n/brief";
+import { BRIEF_I18N, OUTPUT_LANGUAGES, type OutputLang } from "../i18n/brief";
 import { PageHeader } from "../ui/Card";
 import { Button, PrimaryButton, SecondaryButton } from "../ui/Button";
 import { PageActions } from "../ui/Stepper";
@@ -29,7 +29,6 @@ const PRIORITY_TEXT: Record<string, string> = {
 const INDIAN_MOBILE_RE = /^[6-9]\d{9}$/;
 const WA_MAX_CHARS = 900;
 const MOBILE_ERROR = "Enter a valid 10-digit Indian mobile number";
-const PDF_ATTACH_NOTE = "PDF downloaded. In WhatsApp, tap + > Document and select BriefReady-Brief.pdf to attach it.";
 const PDF_WA_TEXT = "Hi! I have attached the brief PDF, please check it.";
 
 export function cleanIndianMobile(raw: string): string {
@@ -116,6 +115,7 @@ export function AskClientPage({
   const [phoneInput, setPhoneInput] = useState("");
   const [touched, setTouched] = useState(false);
   const [pdfNotice, setPdfNotice] = useState<string | null>(null);
+  const t = BRIEF_I18N[lang];
   const top = questions.slice(0, 5);
 
   const cleanNumber = cleanIndianMobile(phoneInput);
@@ -134,7 +134,7 @@ export function AskClientPage({
     setPdfNotice(null);
     const result = await shareBriefPdfAction(pdfData, phoneInput);
     if (result.mode === "downloaded") {
-      setPdfNotice(PDF_ATTACH_NOTE);
+      setPdfNotice(t.pdfAttachNote);
     }
   };
 
@@ -178,7 +178,7 @@ export function AskClientPage({
           <h2 className="border-t border-black pt-4 text-h2">WhatsApp message preview</h2>
           <p className="mt-2 text-small text-muted">P0 questions first. No invented questions.</p>
           {top.length === 0 ? (
-            <p className="mt-3 text-body text-muted">No open questions - every point is confirmed.</p>
+            <p className="mt-3 text-body text-muted">{t.noOpenQuestions}</p>
           ) : (
             <ol className="mt-4 divide-y divide-line border-y border-line">
               {top.map((item, index) => (
@@ -269,7 +269,7 @@ export function AskClientPage({
               ) : null}
             </div>
             <p id="whatsapp-number-hint" className="mt-2 text-small text-muted">
-              Opens WhatsApp Web / App with the message ready. You press Send.
+              {t.whatsappHelperNote}
             </p>
             {pdfNotice ? (
               <p role="status" className="mt-3 border-l-2 border-ink bg-page px-3 py-2 text-small text-ink">

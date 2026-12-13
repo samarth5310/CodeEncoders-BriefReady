@@ -76,7 +76,11 @@ export function ReviewPage({
           <p className="mt-1 text-small font-medium text-muted">
             {criticalCount > 0
               ? `${criticalCount} critical decision${criticalCount === 1 ? "" : "s"} unresolved`
-              : "All critical decisions confirmed"}
+              : readiness.status === "Ready to quote"
+                ? "All critical decisions confirmed"
+                : `All critical decisions confirmed — score ${readiness.score}/100 (below ${
+                    readiness.status === "Needs Clarification" ? "85" : "65"
+                  }) due to ${risk.missing} missing and ${risk.unclear} unclear items`}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Pill label="confirmed" count={countOf("confirmed")} />

@@ -11,7 +11,7 @@ import {
 } from "../i18n/brief";
 import type { ReviewPoint } from "../types";
 import type { ChecklistGroup } from "./generate";
-import { READINESS_FORMULA_TEXT, type OpenQuestion, type ReadinessLabel, type RedFlag, type Risk } from "./insights";
+import { type OpenQuestion, type ReadinessLabel, type RedFlag, type Risk } from "./insights";
 
 export interface PdfReportData {
   lang?: OutputLang;
@@ -313,7 +313,7 @@ export function BriefPdfDocument({ data }: { data: PdfReportData }) {
             <MixedText text={` — (${t.langName})`} lang={lang} bold style={styles.brandLang} />
           </View>
           <View style={styles.headerMeta}>
-            <Text style={styles.headerEyebrow}>CLIENT INTAKE &amp; SCOPE BRIEF</Text>
+            <MixedText text={t.clientIntakeSubtitle} lang={lang} bold style={styles.headerEyebrow} />
             <Text style={styles.headerDate}>{data.date}</Text>
           </View>
         </View>
@@ -353,21 +353,29 @@ export function BriefPdfDocument({ data }: { data: PdfReportData }) {
             />
           </View>
         </View>
-        <Text style={styles.muted}>
-          {criticalCount > 0
-            ? `${criticalCount} critical decision${criticalCount === 1 ? "" : "s"} unresolved · ${READINESS_FORMULA_TEXT}`
-            : `All critical decisions confirmed · ${READINESS_FORMULA_TEXT}`}
-        </Text>
+        <MixedText
+          text={
+            criticalCount > 0
+              ? `${criticalCount} ${t.criticalUnresolved} · ${t.formulaText}`
+              : data.scoreLabel === "Ready to quote"
+                ? `${t.allCriticalConfirmed} · ${t.formulaText}`
+                : `${t.allCriticalConfirmed} (${t.scoreBelowThreshold}) · ${t.formulaText}`
+          }
+          lang={lang}
+          style={styles.muted}
+        />
 
-        <View style={styles.sectionHeader}>
-          <MixedText text={t.originalRequest} lang={lang} bold style={[styles.sectionTitle, { color: "#000000" }]} />
-        </View>
-        <View style={styles.quoteBox}>
-          <Text>&ldquo;{data.request}&rdquo;</Text>
+        <View wrap={false}>
+          <View style={styles.sectionHeader}>
+            <MixedText text={t.originalRequest} lang={lang} bold style={[styles.sectionTitle, { color: "#000000" }]} />
+          </View>
+          <View style={styles.quoteBox}>
+            <Text>&ldquo;{data.request}&rdquo;</Text>
+          </View>
         </View>
 
         {data.flags.length > 0 ? (
-          <View>
+          <View wrap={false}>
             <View style={styles.sectionHeader}>
               <MixedText
                 text={`${t.redFlags} (${data.flags.length})`}
@@ -395,7 +403,7 @@ export function BriefPdfDocument({ data }: { data: PdfReportData }) {
             return p.label === group.label;
           });
           return (
-            <View key={group.label}>
+            <View key={group.label} wrap={false}>
               <View style={styles.sectionHeader}>
                 <MixedText
                   text={`${group.heading} (${items.length})`}
@@ -427,81 +435,89 @@ export function BriefPdfDocument({ data }: { data: PdfReportData }) {
           );
         })}
 
-        <View style={styles.sectionHeader}>
-          <MixedText text={t.suggestedBrief} lang={lang} bold style={[styles.sectionTitle, { color: "#000000" }]} />
-        </View>
-        <MixedText text={data.brief} lang={lang} style={styles.briefText} />
-
-        <View style={styles.sectionHeader}>
-          <MixedText
-            text={`${t.notIncludedUntilConfirmed} (${toConfirm.length})`}
-            lang={lang}
-            bold
-            style={[styles.sectionTitle, { color: BAD }]}
-          />
-        </View>
-        <MixedText text={t.outOfScopeNote} lang={lang} style={styles.muted} />
-        {toConfirm.length === 0 ? (
-          <MixedText text={t.none} lang={lang} style={styles.muted} />
-        ) : (
-          toConfirm.map((point) => (
-            <MixedText
-              key={point.id}
-              text={`- ${translatePointTitle(point.title, lang)}${
-                point.quote ? ` ("${point.quote}")` : ""
-              } [${t.toBeConfirmed}]`}
-              lang={lang}
-              style={styles.listItem}
-            />
-          ))
-        )}
-
-        <View style={styles.sectionHeader}>
-          <MixedText
-            text={t.deliverablesChecklist}
-            lang={lang}
-            bold
-            style={[styles.sectionTitle, { color: "#000000" }]}
-          />
-        </View>
-        {data.checklist.map((group) => (
-          <View key={group.title}>
-            <MixedText text={group.title} lang={lang} bold style={styles.subHeading} />
-            {group.items.length === 0 ? (
-              <MixedText text={group.empty} lang={lang} style={styles.muted} />
-            ) : (
-              group.items.map((item, idx) => (
-                <MixedText
-                  key={`${item.text}-${idx}`}
-                  text={`[ ] ${item.text}${item.quote ? ` ("${item.quote}")` : ""}`}
-                  lang={lang}
-                  style={styles.listItem}
-                />
-              ))
-            )}
+        <View wrap={false}>
+          <View style={styles.sectionHeader}>
+            <MixedText text={t.suggestedBrief} lang={lang} bold style={[styles.sectionTitle, { color: "#000000" }]} />
           </View>
-        ))}
-
-        <View style={styles.sectionHeader}>
-          <MixedText
-            text={t.questionsForClient}
-            lang={lang}
-            bold
-            style={[styles.sectionTitle, { color: "#000000" }]}
-          />
+          <MixedText text={data.brief} lang={lang} style={styles.briefText} />
         </View>
-        {topQuestions.length === 0 ? (
-          <MixedText text={t.noOpenQuestions} lang={lang} style={styles.muted} />
-        ) : (
-          topQuestions.map((q, idx) => (
+
+        <View wrap={false}>
+          <View style={styles.sectionHeader}>
             <MixedText
-              key={`${q.priority}-${idx}`}
-              text={`${idx + 1}. [${q.priority}] ${q.question}`}
+              text={`${t.notIncludedUntilConfirmed} (${toConfirm.length})`}
               lang={lang}
-              style={styles.listItem}
+              bold
+              style={[styles.sectionTitle, { color: BAD }]}
             />
-          ))
-        )}
+          </View>
+          <MixedText text={t.outOfScopeNote} lang={lang} style={styles.muted} />
+          {toConfirm.length === 0 ? (
+            <MixedText text={t.none} lang={lang} style={styles.muted} />
+          ) : (
+            toConfirm.map((point) => (
+              <MixedText
+                key={point.id}
+                text={`- ${translatePointTitle(point.title, lang)}${
+                  point.quote ? ` ("${point.quote}")` : ""
+                } [${t.toBeConfirmed}]`}
+                lang={lang}
+                style={styles.listItem}
+              />
+            ))
+          )}
+        </View>
+
+        <View wrap={false}>
+          <View style={styles.sectionHeader}>
+            <MixedText
+              text={t.deliverablesChecklist}
+              lang={lang}
+              bold
+              style={[styles.sectionTitle, { color: "#000000" }]}
+            />
+          </View>
+          {data.checklist.map((group) => (
+            <View key={group.title}>
+              <MixedText text={group.title} lang={lang} bold style={styles.subHeading} />
+              {group.items.length === 0 ? (
+                <MixedText text={group.empty} lang={lang} style={styles.muted} />
+              ) : (
+                group.items.map((item, idx) => (
+                  <MixedText
+                    key={`${item.text}-${idx}`}
+                    text={`[ ] ${item.text}${item.quote ? ` ("${item.quote}")` : ""}`}
+                    lang={lang}
+                    style={styles.listItem}
+                  />
+                ))
+              )}
+            </View>
+          ))}
+        </View>
+
+        <View wrap={false}>
+          <View style={styles.sectionHeader}>
+            <MixedText
+              text={t.questionsForClient}
+              lang={lang}
+              bold
+              style={[styles.sectionTitle, { color: "#000000" }]}
+            />
+          </View>
+          {topQuestions.length === 0 ? (
+            <MixedText text={t.noOpenQuestions} lang={lang} style={styles.muted} />
+          ) : (
+            topQuestions.map((q, idx) => (
+              <MixedText
+                key={`${q.priority}-${idx}`}
+                text={`${idx + 1}. [${q.priority}] ${q.question}`}
+                lang={lang}
+                style={styles.listItem}
+              />
+            ))
+          )}
+        </View>
 
         <View style={styles.footer} fixed>
           <View style={{ flexDirection: "row", alignItems: "center" }}>

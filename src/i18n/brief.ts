@@ -38,6 +38,20 @@ export interface BriefDictionary {
   nothingWaitingHere: string;
   redFlags: string;
   outOfScopeNote: string;
+  formulaText: string;
+  allCriticalConfirmed: string;
+  criticalUnresolved: string;
+  scoreBelowThreshold: string;
+  editableWordingOnly: string;
+  confirmedWorkOnly: string;
+  tickingChecklistNote: string;
+  clientIntakeSubtitle: string;
+  briefSubtitle: string;
+  copyBrief: string;
+  copyAll: string;
+  downloadPdf: string;
+  whatsappHelperNote: string;
+  pdfAttachNote: string;
   whatsappGreeting: string;
   whatsappClosing: string;
   emailSubject: string;
@@ -75,6 +89,20 @@ export const BRIEF_I18N: Record<OutputLang, BriefDictionary> = {
     nothingWaitingHere: "Nothing waiting on confirmation here.",
     redFlags: "Red Flags",
     outOfScopeNote: "Anything in Not Included is out of scope for the quote.",
+    formulaText: "Score = Σ(weight × evidence) ÷ Σ(weight) × 100 — Confirmed 1.0, Unclear 0.25, Missing 0. Critical gaps override the label.",
+    allCriticalConfirmed: "All critical decisions confirmed",
+    criticalUnresolved: "critical decision(s) unresolved",
+    scoreBelowThreshold: "score below threshold due to unresolved open items",
+    editableWordingOnly: "Editable - wording only, never new facts",
+    confirmedWorkOnly: "Confirmed work only.",
+    tickingChecklistNote: "Ticking changes this checklist only, never a point's label.",
+    clientIntakeSubtitle: "CLIENT INTAKE & SCOPE BRIEF",
+    briefSubtitle: "Confirmed details only. Everything else reads To Be Confirmed.",
+    copyBrief: "Copy Brief",
+    copyAll: "Copy All",
+    downloadPdf: "Download PDF",
+    whatsappHelperNote: "Opens WhatsApp Web / App with the message ready. You press Send.",
+    pdfAttachNote: "PDF downloaded. In WhatsApp, tap + > Document and select BriefReady-Brief.pdf to attach it.",
     whatsappGreeting: "Hi! Thanks for the request. Before I share a quote, could you please confirm:",
     whatsappClosing: "Thanks - once I have this, I can quote accurately and avoid surprises later.",
     emailSubject: "Quick questions before I share your quote",
@@ -110,6 +138,20 @@ export const BRIEF_I18N: Record<OutputLang, BriefDictionary> = {
     nothingWaitingHere: "यहाँ पुष्टि के लिए कोई बिंदु लंबित नहीं है।",
     redFlags: "खतरे के संकेत",
     outOfScopeNote: "शामिल नहीं सूची में कोई भी बिंदु कोटेशन के दायरे से बाहर है।",
+    formulaText: "स्कोर = Σ(भार × प्रमाण) ÷ Σ(भार) × 100 — पुष्ट 1.0, अस्पष्ट 0.25, अनुपलब्ध 0। महत्वपूर्ण कमियाँ स्थिति बदलती हैं।",
+    allCriticalConfirmed: "सभी महत्वपूर्ण निर्णय पुष्ट हैं",
+    criticalUnresolved: "महत्वपूर्ण निर्णय अनसुलझे",
+    scoreBelowThreshold: "अन्य खुले बिंदुओं के कारण स्कोर कम है",
+    editableWordingOnly: "संपादन योग्य - केवल भाषा, नए तथ्य नहीं",
+    confirmedWorkOnly: "केवल पुष्ट काम।",
+    tickingChecklistNote: "टिक करने से केवल यह चेकलिस्ट बदलती है, किसी बिंदु का लेबल नहीं।",
+    clientIntakeSubtitle: "क्लाइंट इनटेक और स्कोप ब्रीफ",
+    briefSubtitle: "केवल पुष्टि किए गए विवरण। बाकी सब 'पुष्टि किया जाना है' लिखा होगा।",
+    copyBrief: "ब्रीफ कॉपी करें",
+    copyAll: "सभी कॉपी करें",
+    downloadPdf: "PDF डाउनलोड करें",
+    whatsappHelperNote: "संदेश तैयार रखकर WhatsApp Web / App खुलता है। Send आप खुद दबाएँ।",
+    pdfAttachNote: "PDF डाउनलोड हो गई। WhatsApp में + > Document दबाएँ और BriefReady-Brief.pdf चुनें।",
     whatsappGreeting: "नमस्ते! अनुरोध के लिए धन्यवाद। कोटेशन भेजने से पहले, कृपया इनकी पुष्टि करें:",
     whatsappClosing: "धन्यवाद - यह जानकारी मिलने के बाद मैं सटीक कोटेशन दे पाऊँगा और बाद में कोई उलझन नहीं होगी।",
     emailSubject: "कोटेशन साझा करने से पहले कुछ त्वरित प्रश्न",
@@ -145,6 +187,20 @@ export const BRIEF_I18N: Record<OutputLang, BriefDictionary> = {
     nothingWaitingHere: "ಇಲ್ಲಿ ದೃಢೀಕರಣಕ್ಕಾಗಿ ಯಾವುದೂ ಬಾಕಿ ಇಲ್ಲ.",
     redFlags: "ಎಚ್ಚರಿಕೆ ಚಿಹ್ನೆಗಳು",
     outOfScopeNote: "ಸೇರಿಸಲಾಗಿಲ್ಲ ಪಟ್ಟಿಯಲ್ಲಿರುವ ಯಾವುದೇ ಅಂಶವು ದರಪಟ್ಟಿಯ ವ್ಯಾಪ್ತಿಯಿಂದ ಹೊರಗಿದೆ.",
+    formulaText: "ಅಂಕ = Σ(ತೂಕ × ಪುರಾವೆ) ÷ Σ(ತೂಕ) × 100 — ದೃಢಪಟ್ಟಿದೆ 1.0, ಅಸ್ಪಷ್ಟ 0.25, ಲಭ್ಯವಿಲ್ಲ 0. ಪ್ರಮುಖ ಕೊರತೆಗಳು ಸ್ಥಿತಿಯನ್ನು ಬದಲಿಸುತ್ತವೆ.",
+    allCriticalConfirmed: "ಎಲ್ಲಾ ಪ್ರಮುಖ ನಿರ್ಧಾರಗಳು ದೃಢಪಟ್ಟಿವೆ",
+    criticalUnresolved: "ಪ್ರಮುಖ ನಿರ್ಧಾರ(ಗಳು) ಬಾಕಿ ಇವೆ",
+    scoreBelowThreshold: "ಇತರ ಬಾಕಿ ಅಂಶಗಳಿಂದಾಗಿ ಅಂಕ ಕಡಿಮೆಯಾಗಿದೆ",
+    editableWordingOnly: "ಸಂಪಾದಿಸಬಹುದು - ಭಾಷೆ ಮಾತ್ರ, ಹೊಸ ಸತ್ಯಗಳಲ್ಲ",
+    confirmedWorkOnly: "ದೃಢಪಟ್ಟ ಕೆಲಸ ಮಾತ್ರ.",
+    tickingChecklistNote: "ಟಿಕ್ ಮಾಡುವುದರಿಂದ ಈ ಪರಿಶೀಲನಾ ಪಟ್ಟಿ ಮಾತ್ರ ಬದಲಾಗುತ್ತದೆ, ಲೇಬಲ್ ಅಲ್ಲ.",
+    clientIntakeSubtitle: "ಕ್ಲೈಂಟ್ ಇಂಟೇಕ್ ಮತ್ತು ಸ್ಕೋಪ್ ಬ್ರೀಫ್",
+    briefSubtitle: "ದೃಢೀಕರಿಸಿದ ವಿವರಗಳು ಮಾತ್ರ. ಉಳಿದೆಲ್ಲವೂ 'ದೃಢೀಕರಿಸಬೇಕಾಗಿದೆ' ಎಂದು ಓದಲಾಗುತ್ತದೆ।",
+    copyBrief: "ಬ್ರೀಫ್ ನಕಲಿಸಿ",
+    copyAll: "ಎಲ್ಲವನ್ನೂ ನಕಲಿಸಿ",
+    downloadPdf: "PDF ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ",
+    whatsappHelperNote: "ಸಂದೇಶ ಸಿದ್ಧವಾಗಿರುವ WhatsApp Web / App ತೆರೆಯುತ್ತದೆ. Send ನೀವೇ ಒತ್ತಿ.",
+    pdfAttachNote: "PDF ಡೌನ್‌ಲೋಡ್ ಆಗಿದೆ. WhatsApp ನಲ್ಲಿ + > Document ಒತ್ತಿ BriefReady-Brief.pdf ಆಯ್ಕೆಮಾಡಿ.",
     whatsappGreeting: "ನಮಸ್ಕಾರ! ನಿಮ್ಮ ವಿನಂತಿಗೆ ಧನ್ಯವಾದಗಳು. ದರಪಟ್ಟಿ ಕಳುಹಿಸುವ ಮೊದಲು, ದಯವಿಟ್ಟು ಇವುಗಳನ್ನು ದೃಢೀಕರಿಸಿ:",
     whatsappClosing: "ಧನ್ಯವಾದಗಳು - ಈ ಮಾಹಿತಿ ಸಿಕ್ಕ ನಂತರ ನಿಖರವಾದ ದರಪಟ್ಟಿ ನೀಡಲು ಸಾಧ್ಯವಾಗುತ್ತದೆ.",
     emailSubject: "ದರಪಟ್ಟಿ ಹಂಚಿಕೊಳ್ಳುವ ಮೊದಲು ಕೆಲವು ಪ್ರಶ್ನೆಗಳು",

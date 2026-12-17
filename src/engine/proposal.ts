@@ -8,6 +8,7 @@ export interface FreelancerProfile {
   name: string;
   tagline?: string;
   contact?: string;
+  logoDataUrl?: string;
 }
 
 export interface ProposalScopeItem {
@@ -36,6 +37,7 @@ export interface ProposalData {
   revisions?: { text: string; quote: string };
   approval?: { text: string; quote: string };
   readiness: { score: number; status: string; risk: string };
+  openQuestions?: string[];
 }
 
 export function deriveClientTitle(points: ReviewPoint[]): string {
@@ -59,8 +61,25 @@ function normalizeProfile(profile: FreelancerProfile | null | undefined): Freela
   const name = profile.name.trim();
   const tagline = profile.tagline?.trim() || undefined;
   const contact = profile.contact?.trim() || undefined;
-  if (!name && !tagline && !contact) return null;
-  return { name, tagline, contact };
+  const logoDataUrl = profile.logoDataUrl?.trim() || undefined;
+  if (!name && !tagline && !contact && !logoDataUrl) return null;
+  return { name, tagline, contact, logoDataUrl };
+}
+
+export function proposalContentSignature(
+  points: ReviewPoint[],
+  profile: FreelancerProfile | null | undefined,
+): string {
+  const normProfile = normalizeProfile(profile);
+  return JSON.stringify({
+    profile: normProfile,
+    points: points.map((p) => ({
+      category: p.category,
+      title: p.title,
+      label: p.label,
+      quote: p.quote ?? "",
+    })),
+  });
 }
 
 function confirmedByCategory(points: ReviewPoint[], category: string): ReviewPoint | undefined {

@@ -2,7 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import type { ReviewPoint } from "./types";
 import { analyse, createPoint } from "./engine/classify";
 import { importClientReply, type ReplyImportResult } from "./engine/reply";
-import { buildProposalData, PROFILE_STORAGE_KEY, type FreelancerProfile } from "./engine/proposal";
+import {
+  buildProposalData,
+  PROFILE_STORAGE_KEY,
+  proposalContentSignature,
+  type FreelancerProfile,
+} from "./engine/proposal";
 import {
   buildSnapshotPayload,
   buildSnapshotUrl,
@@ -29,7 +34,6 @@ import {
   HISTORY_KEY,
   HISTORY_MAX,
   openQuestions,
-  READINESS_FORMULA_TEXT,
   scopeRisk,
   type HistoryEntry,
 } from "./engine/insights";
@@ -113,6 +117,10 @@ export default function App() {
   const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory());
   const [profile, setProfile] = useState<FreelancerProfile | null>(() => loadProfile());
   const [proposalVersion, setProposalVersion] = useState<number>(0);
+  const [lastProposalSig, setLastProposalSig] = useState<string | null>(null);
+  const [lastProposalMeta, setLastProposalMeta] = useState<{ version: number; date: string; language: OutputLang } | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [briefDraft, setBriefDraft] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -191,6 +199,7 @@ export default function App() {
   );
   const checklistText = useMemo(() => formatChecklistGroups(filteredChecklistGroups), [filteredChecklistGroups]);
   const contradictions = threadAnalysis?.contradictions ?? [];
+  const highContradictionsCount = contradictions.filter((c) => c.severity === "high").length;
   const questions = useMemo(() => generateQuestions(points, outputLang), [points, outputLang]);
   const askMessage = useMemo(
     () => generateAskMessage(points, outputLang, contradictions),
@@ -210,9 +219,15 @@ export default function App() {
     [points],
   );
   const brief = briefDraft ?? generatedBrief;
-  const readiness = useMemo(() => calculateReadiness(points), [points]);
+  const readiness = useMemo(
+    () => calculateReadiness(points, highContradictionsCount),
+    [points, highContradictionsCount],
+  );
   const score = readiness.score;
-  const risk = useMemo(() => scopeRisk(points), [points]);
+  const risk = useMemo(
+    () => scopeRisk(points, highContradictionsCount),
+    [points, highContradictionsCount],
+  );
 
   const go = (next: Page) => {
     if (next !== "new" && next !== "history" && !hasAnalysis) {
@@ -243,6 +258,8 @@ export default function App() {
     setReplyText("");
     setReplySummary(null);
     setProposalVersion(0);
+    setLastProposalSig(null);
+    setLastProposalMeta(null);
     const now = new Date().toISOString();
     const entryId = `${Date.now()}`;
     setSavedAt(now);
@@ -296,26 +313,29 @@ export default function App() {
     setReplyUndo(null);
     setThreadAnalysis(null);
     setProposalVersion(0);
+    setLastProposalSig(null);
+    setLastProposalMeta(null);
     setActiveHistoryId(null);
     setOutputLang("en");
     setPage("new");
     window.scrollTo({ top: 0 });
   };
 
-  const handleImportReply = (reply: string, goToReview = false) => {
+  const handleImportReply = (reply: string, goToReview = false, customPoints?: ReviewPoint[]) => {
     const combinedReply = replyText ? `${replyText}\n${reply}` : reply;
     const result = importClientReply(points, reply, originalText, replyText);
+    const nextPoints = customPoints ?? result.points;
     setReplyUndo({
       points: points.map((p) => ({ ...p })),
       replyText,
       briefDraft,
     });
-    setPoints(result.points);
+    setPoints(nextPoints);
     setReplyText(combinedReply);
-    setReplySummary(result);
+    setReplySummary({ ...result, points: nextPoints, after: calculateReadiness(nextPoints, highContradictionsCount) });
     setBriefDraft(null);
     setJustAddedId(null);
-    syncActiveHistory(result.points, null, combinedReply);
+    syncActiveHistory(nextPoints, null, combinedReply);
     if (goToReview) go("review");
   };
 
@@ -437,8 +457,13 @@ export default function App() {
 
   const handleSaveProfile = (next: FreelancerProfile | null) => {
     const cleaned =
-      next && (next.name.trim() || next.tagline?.trim() || next.contact?.trim())
-        ? { name: next.name.trim(), tagline: next.tagline?.trim() || undefined, contact: next.contact?.trim() || undefined }
+      next && (next.name.trim() || next.tagline?.trim() || next.contact?.trim() || next.logoDataUrl?.trim())
+        ? {
+            name: next.name.trim(),
+            tagline: next.tagline?.trim() || undefined,
+            contact: next.contact?.trim() || undefined,
+            logoDataUrl: next.logoDataUrl?.trim() || undefined,
+          }
         : null;
     setProfile(cleaned);
     if (typeof localStorage !== "undefined") {
@@ -451,10 +476,25 @@ export default function App() {
     }
   };
 
+  const previewProposalData = useMemo(() => {
+    const sig = proposalContentSignature(points, profile);
+    const ver =
+      proposalVersion === 0 ? 1 : lastProposalSig && sig !== lastProposalSig ? proposalVersion + 1 : proposalVersion;
+    const data = buildProposalData(points, profile, outputLang, ver);
+    data.openQuestions = asks.slice(0, 5).map((q) => q.question);
+    return data;
+  }, [points, profile, outputLang, proposalVersion, lastProposalSig, asks]);
+
   const handleGenerateProposalPdf = async () => {
-    const nextVersion = proposalVersion + 1;
+    const sig = proposalContentSignature(points, profile);
+    const nextVersion =
+      proposalVersion === 0 ? 1 : lastProposalSig && sig !== lastProposalSig ? proposalVersion + 1 : proposalVersion;
     const proposalData = buildProposalData(points, profile, outputLang, nextVersion);
+    proposalData.openQuestions = asks.slice(0, 5).map((q) => q.question);
+    const dateLabel = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
     setProposalVersion(nextVersion);
+    setLastProposalSig(sig);
+    setLastProposalMeta({ version: nextVersion, date: dateLabel, language: outputLang });
     syncActiveHistory(points, briefDraft, replyText, nextVersion);
     const { exportProposalPdf } = await import("./engine/exportProposalPdf");
     await exportProposalPdf(proposalData);
@@ -570,13 +610,13 @@ export default function App() {
             </div>
             <ul className="mt-4 list-disc space-y-2 pl-5 text-small text-ink">
               <li>
-                <strong>Clear, checkable Readiness Score:</strong> {READINESS_FORMULA_TEXT}
+                <strong>1. Close the Loop &mdash; Import Client Answers:</strong> Paste a client&apos;s reply on Review or Ask Client to preview &amp; apply updates with exact quotes, update the Readiness Score live, and regenerate the brief.
               </li>
               <li>
-                <strong>Hindi / Kannada briefs + PDFs:</strong> Translates fixed Brief, Checklist, <code>@react-pdf/renderer</code> PDFs, and WhatsApp questions into English, हिन्दी, or ಕನ್ನಡ while keeping original client quotes verbatim.
+                <strong>2. Thread + Contradiction Engine:</strong> Paste a multi-message WhatsApp thread to track versioned scope changes, withdrawals (e.g. dropped pages/features), and HIGH/MEDIUM contradictions turned into P0 client questions.
               </li>
               <li>
-                <strong>Future-scope guard &mdash; future wishes never become Confirmed:</strong> Phrases like <code>mobile app later</code> or <code>online payment later</code> stay Unclear in Scope so optional future ideas are never confirmed prematurely.
+                <strong>3. Scope-Locked Proposal PDF + Snapshot Link:</strong> Generate a versioned, scope-locked Proposal PDF (with optional studio logo &amp; sign-off block) and share a zero-backend read-only <code>#s=</code> snapshot link in EN / हिन्दी / ಕನ್ನಡ.
               </li>
             </ul>
           </section>
@@ -612,7 +652,7 @@ export default function App() {
                 replyText={replyText}
                 replySummary={replySummary}
                 threadAnalysis={threadAnalysis}
-                onImportReply={(reply) => handleImportReply(reply, false)}
+                onImportReply={(reply, customPoints) => handleImportReply(reply, false, customPoints)}
                 canUndoReply={replyUndo !== null}
                 onUndoReply={handleUndoReply}
                 onUpdate={handleUpdate}
@@ -641,6 +681,8 @@ export default function App() {
                 onChangeLang={setOutputLang}
                 onDownloadPdf={() => void handleDownloadPdf()}
                 proposalVersion={proposalVersion}
+                lastProposalMeta={lastProposalMeta}
+                previewProposalData={previewProposalData}
                 profile={profile}
                 onSaveProfile={handleSaveProfile}
                 onGenerateProposalPdf={() => void handleGenerateProposalPdf()}

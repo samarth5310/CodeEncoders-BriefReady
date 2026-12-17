@@ -132,7 +132,7 @@ describe("Proposal Builder & Snapshot Codec (Improvement 3)", () => {
   it("commercial terms appear only when Confirmed", () => {
     const { points } = analyse(BAKERY_BRIEF_TEXT);
     const withBudget = buildProposalData(points, null, "en", 1);
-    expect(withBudget.budget?.amountText).toBe("₹50,000");
+    expect(withBudget.budget?.amountText).toBe("around ₹50,000 (approx.)");
     expect(withBudget.budget?.quote).toContain("50000");
     // Deadline in bakery brief is "next month" (Unclear), so deadline must be omitted
     expect(withBudget.deadline).toBeUndefined();

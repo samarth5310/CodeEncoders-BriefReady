@@ -92,13 +92,13 @@ const FEATURES: Array<{ re: RegExp; title: string }> = [
   { re: /\b(booking (?:system|form|feature)|bookings?|reservations?)\b/i, title: "Booking" },
   { re: /\b(online payments?|payment gateways?|payments?|checkout|accept cards?)\b/i, title: "Online payment" },
   { re: /\b(log ?in|login|sign ?up|user accounts?|register(?:ation)?)\b/i, title: "Login / signup" },
-  { re: /\b(?:photo\s*gallery|gallery|photos)\b/i, title: "Gallery / photos" },
-  { re: /\b(?:digital\s+menu|online\s+menu|menu)\b/i, title: "Menu" },
+  { re: /\b(?:photo\s*gallery|image\s*gallery|gallery)\b/i, title: "Gallery" },
+  { re: /\b(?:digital\s+menu|online\s+menu|menu\s+(?:display|section)|menu)\b/i, title: "Menu" },
   { re: /\bblog\b/i, title: "Blog" },
   { re: /\bsearch\b/i, title: "Search" },
-  { re: /\bwhatsapp\s+(?:button|chat|integration|order(?:ing)?|link)\b/i, title: "WhatsApp button" },
+  { re: /\bwhatsapp\s+(?:order(?:ing)?\s+)?(?:button|chat|integration|order(?:ing)?|link)\b/i, title: "WhatsApp order button" },
   { re: /\b(live chat|chat)\b/i, title: "Chat" },
-  { re: /\b(google maps?|location map|map)\b/i, title: "Map" },
+  { re: /\b(google\s+maps?(?:\s+location)?|location\s+map|map)\b/i, title: "Google Maps location" },
   { re: /\b(newsletter|mailing list)\b/i, title: "Newsletter" },
   { re: /\b(admin (?:panel|dashboard)|cms)\b/i, title: "Admin panel" },
   { re: /\b(file )?uploads?\b/i, title: "File upload" },
@@ -199,8 +199,9 @@ export function formatNormalizedBudget(rawQuote: string): string {
     }
   }
   if (parts.length === 0) return rawQuote.trim();
-  if (parts.length >= 2) return `${parts[0]} - ${parts[1]}`;
-  return parts[0];
+  const isApprox = /\b(?:around|about|approx\.?|approximately)\b/i.test(rawQuote);
+  if (parts.length >= 2) return `${isApprox ? "around " : ""}${parts[0]} - ${parts[1]}${isApprox ? " (approx.)" : ""}`;
+  return `${isApprox ? "around " : ""}${parts[0]}${isApprox ? " (approx.)" : ""}`;
 }
 
 function detectKind(titles: string[]): ServiceKind {
@@ -267,6 +268,20 @@ export function extractNegatedFeatures(original: string): Array<{ title: string;
   return negated;
 }
 
+export function extractNegatedPages(original: string): Array<{ page: string; quote: string }> {
+  const lower = original.toLowerCase();
+  const negated: Array<{ page: string; quote: string }> = [];
+  for (const name of PAGE_NAMES) {
+    const found = firstSpan(original, lower, [new RegExp(`\\b${name}\\b`, "i")]);
+    if (!found) continue;
+    const negQuote = negatedQuoteFor(original, lower, found);
+    if (negQuote) {
+      negated.push({ page: titleCase(name), quote: negQuote });
+    }
+  }
+  return negated;
+}
+
 /** Deterministic extraction: every point carries a quote copied from the original, or nothing. */
 export function extractPoints(original: string): Extraction {
   const lower = original.toLowerCase();
@@ -322,7 +337,9 @@ export function extractPoints(original: string): Extraction {
   const nameSpans: Span[] = [];
   for (const name of PAGE_NAMES) {
     const found = spans(original, lower, new RegExp(`\\b${name}\\b`, "i"));
-    if (found.length > 0) nameSpans.push(found[0]);
+    if (found.length > 0 && !negatedQuoteFor(original, lower, found[0])) {
+      nameSpans.push(found[0]);
+    }
   }
   nameSpans.sort((a, b) => a.index - b.index);
   const uniqueNames: string[] = [];
@@ -413,9 +430,12 @@ export function extractPoints(original: string): Extraction {
   if (date) {
     const before = lower.slice(Math.max(0, date.index - 6), date.index);
     const isBy = /\b(by|before|until)\s*$/.test(before);
+    const hasMonth = new RegExp(`\\b(?:${MONTHS})\\b`, "i").test(date.quote);
+    const hasYear = /\b20\d{2}\b/.test(date.quote);
+    const yearNote = hasMonth && !hasYear ? " (year to be confirmed)" : "";
     points.push({
       category: "Deadline",
-      title: `${isBy ? "Live by" : "Due"} ${date.quote}`,
+      title: `${isBy ? "Live by" : "Due"} ${date.quote}${yearNote}`,
       label: "confirmed",
       quote: date.quote,
     });

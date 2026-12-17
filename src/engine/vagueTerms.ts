@@ -15,6 +15,9 @@ export const VAGUE_GROUPS: VagueGroup[] = [
     title: "Visual style",
     reason: "No reference, style or example is given - ask for 1-2 examples they like.",
     terms: [
+      "modern and premium looking",
+      "modern and premium",
+      "premium looking",
       "modern",
       "professional",
       "attractive",

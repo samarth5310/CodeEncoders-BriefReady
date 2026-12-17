@@ -4,6 +4,19 @@ import { extractNegatedFeatures, extractPoints, type RawPoint } from "./extracto
 import { calculateReadiness, type ReadinessResult } from "./insights";
 import { scanVagueTerms, vagueReason } from "./vagueTerms";
 
+export interface ReplyProposedUpdate {
+  id: string;
+  category: string;
+  kind: "promoted" | "added" | "removed" | "unclear";
+  beforeTitle?: string;
+  beforeLabel?: string;
+  afterTitle: string;
+  afterLabel: string;
+  quote: string;
+  targetId?: string;
+  point: ReviewPoint;
+}
+
 export interface ReplyImportResult {
   points: ReviewPoint[];
   before: ReadinessResult;
@@ -11,6 +24,7 @@ export interface ReplyImportResult {
   promotedIds: string[];
   addedIds: string[];
   removedIds: string[];
+  updates: ReplyProposedUpdate[];
 }
 
 const SHORT_PLATFORM_RE =
@@ -89,7 +103,7 @@ export function importClientReply(
 ): ReplyImportResult {
   const before = calculateReadiness(existingPoints);
   if (!replyText || replyText.trim().length === 0) {
-    return { points: existingPoints, before, after: before, promotedIds: [], addedIds: [], removedIds: [] };
+    return { points: existingPoints, before, after: before, promotedIds: [], addedIds: [], removedIds: [], updates: [] };
   }
 
   const { points: rawExtracted } = extractPoints(replyText);
@@ -115,6 +129,7 @@ export function importClientReply(
   const promotedIds: string[] = [];
   const addedIds: string[] = [];
   const removedIds: string[] = [];
+  const updates: ReplyProposedUpdate[] = [];
 
   // 0. Negation / removal handling: "No tracking", "drop payment", "too much for now" must exclude/remove, never Confirm.
   const negatedFeatures = extractNegatedFeatures(replyText);
@@ -124,6 +139,18 @@ export function importClientReply(
     );
     for (const m of matching) {
       removedIds.push(m.id);
+      updates.push({
+        id: `upd-rem-${m.id}`,
+        category: m.category,
+        kind: "removed",
+        beforeTitle: m.title,
+        beforeLabel: m.label,
+        afterTitle: `Excluded / deferred (${neg.title})`,
+        afterLabel: "unclear",
+        quote: neg.quote,
+        targetId: m.id,
+        point: m,
+      });
     }
     working = working.filter(
       (p) => !(p.category === "Features" && p.title.toLowerCase() === neg.title.toLowerCase()),
@@ -131,7 +158,7 @@ export function importClientReply(
     const scopeTitle = `Excluded / deferred (${neg.title})`;
     if (!working.some((p) => p.category === "Scope" && p.title === scopeTitle)) {
       const id = nextPointId();
-      working.push({
+      const newPt: ReviewPoint = {
         id,
         category: "Scope",
         title: scopeTitle,
@@ -139,8 +166,20 @@ export function importClientReply(
         quote: neg.quote,
         quoteSource: "reply",
         reason: "Explicitly excluded or deferred in client reply, not confirmed.",
-      });
+      };
+      working.push(newPt);
       addedIds.push(id);
+      if (matching.length === 0) {
+        updates.push({
+          id: `upd-exc-${id}`,
+          category: "Scope",
+          kind: "unclear",
+          afterTitle: scopeTitle,
+          afterLabel: "unclear",
+          quote: neg.quote,
+          point: newPt,
+        });
+      }
     }
   }
 
@@ -153,7 +192,7 @@ export function importClientReply(
       const exists = working.some((p) => p.category === "Features" && p.title === feat.title && p.label === "confirmed");
       if (exists) continue;
       const id = nextPointId();
-      working.push({
+      const newPt: ReviewPoint = {
         id,
         category: feat.category,
         title: feat.title,
@@ -161,9 +200,21 @@ export function importClientReply(
         quote: feat.quote,
         quoteSource: "reply",
         reason: feat.reason,
-      });
+      };
+      working.push(newPt);
       if (hadOpenFeatures) promotedIds.push(id);
       else addedIds.push(id);
+      updates.push({
+        id: `upd-${id}`,
+        category: feat.category,
+        kind: hadOpenFeatures ? "promoted" : "added",
+        beforeTitle: hadOpenFeatures ? "Features" : undefined,
+        beforeLabel: hadOpenFeatures ? "missing" : undefined,
+        afterTitle: feat.title,
+        afterLabel: "confirmed",
+        quote: feat.quote ?? "",
+        point: newPt,
+      });
     }
   }
 
@@ -173,6 +224,8 @@ export function importClientReply(
     const openTarget = working.find((p) => p.category === candidate.category && p.label !== "confirmed");
     if (openTarget) {
       if (candidate.label === "confirmed" || (openTarget.label === "missing" && candidate.label === "unclear")) {
+        const prevTitle = openTarget.title;
+        const prevLabel = openTarget.label;
         openTarget.label = candidate.label;
         openTarget.title = candidate.title;
         openTarget.quote = candidate.quote;
@@ -181,6 +234,18 @@ export function importClientReply(
         if (candidate.label === "confirmed") {
           promotedIds.push(openTarget.id);
         }
+        updates.push({
+          id: `upd-${openTarget.id}`,
+          category: candidate.category,
+          kind: candidate.label === "confirmed" ? "promoted" : "unclear",
+          beforeTitle: prevTitle,
+          beforeLabel: prevLabel,
+          afterTitle: candidate.title,
+          afterLabel: candidate.label,
+          quote: candidate.quote ?? "",
+          targetId: openTarget.id,
+          point: { ...openTarget },
+        });
       }
       continue;
     }
@@ -191,21 +256,35 @@ export function importClientReply(
     if (alreadyConfirmed && (candidate.category === "Deadline" || candidate.category === "Budget") && candidate.label === "confirmed") {
       const idx = working.findIndex((p) => p.category === candidate.category);
       if (idx >= 0) {
-        working[idx] = {
-          ...working[idx],
+        const prev = working[idx];
+        const nextPt: ReviewPoint = {
+          ...prev,
           title: candidate.title,
           label: "confirmed",
           quote: candidate.quote,
           quoteSource: "reply",
           reason: candidate.reason,
         };
-        promotedIds.push(working[idx].id);
+        working[idx] = nextPt;
+        promotedIds.push(prev.id);
+        updates.push({
+          id: `upd-${prev.id}`,
+          category: candidate.category,
+          kind: "promoted",
+          beforeTitle: prev.title,
+          beforeLabel: prev.label,
+          afterTitle: candidate.title,
+          afterLabel: "confirmed",
+          quote: candidate.quote ?? "",
+          targetId: prev.id,
+          point: nextPt,
+        });
       }
       continue;
     }
     if (!alreadyConfirmed && candidate.label === "confirmed") {
       const id = nextPointId();
-      working.push({
+      const newPt: ReviewPoint = {
         id,
         category: candidate.category,
         title: candidate.title,
@@ -213,8 +292,18 @@ export function importClientReply(
         quote: candidate.quote,
         quoteSource: "reply",
         reason: candidate.reason,
-      });
+      };
+      working.push(newPt);
       addedIds.push(id);
+      updates.push({
+        id: `upd-${id}`,
+        category: candidate.category,
+        kind: "added",
+        afterTitle: candidate.title,
+        afterLabel: "confirmed",
+        quote: candidate.quote ?? "",
+        point: newPt,
+      });
     }
   }
 
@@ -231,5 +320,59 @@ export function importClientReply(
   const finalPoints = sortPoints(enforceCitations(working, originalText, allReplyText));
   const after = calculateReadiness(finalPoints);
 
-  return { points: finalPoints, before, after, promotedIds, addedIds, removedIds };
+  return { points: finalPoints, before, after, promotedIds, addedIds, removedIds, updates };
+}
+
+export function applySelectedReplyUpdates(
+  existingPoints: ReviewPoint[],
+  preview: ReplyImportResult,
+  selectedUpdateIds: Set<string>,
+  originalText: string,
+  allReplyText: string,
+): ReviewPoint[] {
+  let working = existingPoints.map((p) => ({ ...p }));
+  const selected = preview.updates.filter((u) => selectedUpdateIds.has(u.id));
+  if (selected.length === 0) return existingPoints;
+
+  for (const upd of selected) {
+    if (upd.kind === "removed" && upd.targetId) {
+      working = working.filter((p) => p.id !== upd.targetId);
+      const scopeTitle = upd.afterTitle;
+      if (!working.some((p) => p.category === "Scope" && p.title === scopeTitle)) {
+        working.push({
+          id: nextPointId(),
+          category: "Scope",
+          title: scopeTitle,
+          label: "unclear",
+          quote: upd.quote,
+          quoteSource: "reply",
+          reason: "Explicitly excluded or deferred in client reply, not confirmed.",
+        });
+      }
+      continue;
+    }
+    if (upd.targetId) {
+      const idx = working.findIndex((p) => p.id === upd.targetId);
+      if (idx >= 0) {
+        working[idx] = { ...upd.point };
+        continue;
+      }
+    }
+    if (upd.category === "Features") {
+      working = working.filter((p) => !(p.category === "Features" && p.label !== "confirmed"));
+    }
+    if (!working.some((p) => p.id === upd.point.id)) {
+      working.push({ ...upd.point });
+    }
+  }
+
+  let seenDeadline = false;
+  working = working.filter((p) => {
+    if (p.category !== "Deadline") return true;
+    if (seenDeadline) return false;
+    seenDeadline = true;
+    return true;
+  });
+
+  return sortPoints(enforceCitations(working, originalText, allReplyText));
 }

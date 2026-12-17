@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReviewPoint } from "../types";
 import type { ChecklistGroup } from "../engine/generate";
-import type { FreelancerProfile } from "../engine/proposal";
+import type { FreelancerProfile, ProposalData } from "../engine/proposal";
 import { SNAPSHOT_MAX_URL_LENGTH } from "../engine/snapshot";
 import { formatThreadDiff, type ThreadAnalysis } from "../engine/thread";
 import { BRIEF_I18N, OUTPUT_LANGUAGES, translatePointTitle, type OutputLang } from "../i18n/brief";
 import { Card, PageHeader } from "../ui/Card";
 import { PrimaryButton, SecondaryButton } from "../ui/Button";
+import { ProposalPreviewModal } from "../ui/ProposalPreviewModal";
 import { PageActions } from "../ui/Stepper";
 
 interface BriefPageProps {
@@ -25,6 +26,8 @@ interface BriefPageProps {
   onChangeLang?: (lang: OutputLang) => void;
   onDownloadPdf: () => void;
   proposalVersion?: number;
+  lastProposalMeta?: { version: number; date: string; language: OutputLang } | null;
+  previewProposalData?: ProposalData;
   profile?: FreelancerProfile | null;
   onSaveProfile?: (profile: FreelancerProfile | null) => void;
   onGenerateProposalPdf?: () => void;
@@ -58,6 +61,8 @@ export function BriefPage({
   onChangeLang,
   onDownloadPdf,
   proposalVersion = 0,
+  lastProposalMeta = null,
+  previewProposalData,
   profile = null,
   onSaveProfile,
   onGenerateProposalPdf,
@@ -71,31 +76,42 @@ export function BriefPage({
   const [nameDraft, setNameDraft] = useState(profile?.name ?? "");
   const [taglineDraft, setTaglineDraft] = useState(profile?.tagline ?? "");
   const [contactDraft, setContactDraft] = useState(profile?.contact ?? "");
-  const [longUrlWarning, setLongUrlWarning] = useState<string | null>(null);
-  const [waError, setWaError] = useState<string | null>(null);
+  const [logoDraft, setLogoDraft] = useState<string | undefined>(profile?.logoDataUrl);
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const [snapshotUrl, setSnapshotUrl] = useState<string>("");
+  const [showProposalPreview, setShowProposalPreview] = useState(false);
 
-  const handleCopySnapshot = async (trimQuotes = false, forceCopy = false) => {
+  useEffect(() => {
     if (!onBuildSnapshotLink) return;
-    const url = await onBuildSnapshotLink(trimQuotes);
-    if (!forceCopy && !trimQuotes && url.length > SNAPSHOT_MAX_URL_LENGTH) {
-      setLongUrlWarning(url);
-      return;
-    }
-    setLongUrlWarning(null);
+    let cancelled = false;
+    void onBuildSnapshotLink(false).then((url) => {
+      if (!cancelled) setSnapshotUrl(url);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [onBuildSnapshotLink, brief, lang, proposalVersion]);
+
+  const handleCopySnapshot = async (trimQuotes = false) => {
+    if (!onBuildSnapshotLink) return;
+    const url = trimQuotes ? await onBuildSnapshotLink(true) : snapshotUrl || (await onBuildSnapshotLink(false));
+    setSnapshotUrl(url);
     onCopy(url, "snapshot");
   };
 
-  const handleShareSnapshotWhatsApp = async () => {
-    if (!onBuildSnapshotLink) return;
-    setWaError(null);
-    const url = await onBuildSnapshotLink(false);
-    if (url.length > SNAPSHOT_MAX_URL_LENGTH) {
-      setLongUrlWarning(url);
-      setWaError("Link exceeds 8000 characters — use the shorter trimmed link or send the Proposal PDF instead.");
+  const handleLogoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setLogoError(null);
+    if (file.size > 200 * 1024) {
+      setLogoError("Logo image must be under 200 KB.");
       return;
     }
-    const text = `Hi! Here is the read-only project brief snapshot from BriefReady:\n${url}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") setLogoDraft(reader.result);
+    };
+    reader.readAsDataURL(file);
   };
 
   return (
@@ -123,9 +139,14 @@ export function BriefPage({
               </div>
             ) : null}
             <SecondaryButton onClick={onDownloadPdf}>{t.downloadPdf}</SecondaryButton>
+            {previewProposalData ? (
+              <SecondaryButton className="min-h-[40px] px-4 text-small" onClick={() => setShowProposalPreview(true)}>
+                {t.previewProposal}
+              </SecondaryButton>
+            ) : null}
             {onGenerateProposalPdf ? (
               <PrimaryButton className="min-h-[40px] px-4 text-small" onClick={onGenerateProposalPdf}>
-                Generate Proposal PDF{proposalVersion > 0 ? ` (v${proposalVersion})` : ""}
+                {t.generateProposalPdf} (v{Math.max(1, proposalVersion || 1)})
               </PrimaryButton>
             ) : null}
           </div>
@@ -224,52 +245,78 @@ export function BriefPage({
       </div>
       <p className="mt-4 text-small text-muted">{t.formulaText}</p>
 
+      {lastProposalMeta ? (
+        <p className="mt-2 text-small text-muted">
+          Last generated: Proposal v{lastProposalMeta.version} &middot; {lastProposalMeta.date} &middot;{" "}
+          {BRIEF_I18N[lastProposalMeta.language].langName}
+        </p>
+      ) : null}
+
+      {showProposalPreview && previewProposalData && onGenerateProposalPdf ? (
+        <ProposalPreviewModal
+          data={previewProposalData}
+          onClose={() => setShowProposalPreview(false)}
+          onDownloadPdf={onGenerateProposalPdf}
+        />
+      ) : null}
+
       {onBuildSnapshotLink || onSaveProfile ? (
         <div className="mt-8 grid grid-cols-12 gap-6">
           {onBuildSnapshotLink ? (
             <section className="col-span-12 border border-line bg-surface p-5 md:col-span-7">
               <p className="eyebrow">Zero-backend shareable link</p>
-              <h2 className="mt-1 text-h2">Shareable Snapshot Link</h2>
+              <h2 className="mt-1 text-h2">{t.shareableSnapshotHeading}</h2>
               <p className="mt-1 text-small text-muted">
                 Encodes the read-only brief, proposal summary, and open questions into a{" "}
                 <code>#s=</code> URL hash. No server, account, or database required.
               </p>
+              {snapshotUrl ? (
+                <div className="mt-3">
+                  <div className="flex items-center justify-between text-small text-muted">
+                    <label htmlFor="snapshot-url-field">Snapshot URL</label>
+                    <span className="tabular-nums">{snapshotUrl.length} chars</span>
+                  </div>
+                  <input
+                    id="snapshot-url-field"
+                    type="text"
+                    readOnly
+                    value={snapshotUrl}
+                    onFocus={(e) => e.currentTarget.select()}
+                    className="field mt-1 py-1.5 font-mono text-small"
+                  />
+                </div>
+              ) : null}
               <div className="mt-4 flex flex-wrap items-center gap-3">
-                <SecondaryButton onClick={() => void handleCopySnapshot(false, false)}>
+                <SecondaryButton onClick={() => void handleCopySnapshot(false)}>
                   <CopyIcon />
-                  {copied === "snapshot" ? "Link copied" : "Copy Snapshot Link"}
+                  {copied === "snapshot" ? t.copiedCheck : t.copySnapshotLink}
                 </SecondaryButton>
-                <SecondaryButton onClick={() => void handleShareSnapshotWhatsApp()}>
-                  Share on WhatsApp
-                </SecondaryButton>
+                {snapshotUrl ? (
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(snapshotUrl)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-secondary inline-flex min-h-[44px] items-center justify-center px-4 text-small font-medium"
+                  >
+                    {t.shareOnWhatsApp}
+                  </a>
+                ) : null}
               </div>
               <p className="mt-2 text-small text-muted">
                 WhatsApp share sends the link as text only (wa.me cannot attach PDFs).
               </p>
-              {waError ? (
-                <p role="alert" className="mt-2 text-small text-bad">
-                  {waError}
-                </p>
-              ) : null}
-              {longUrlWarning ? (
+              {snapshotUrl.length > SNAPSHOT_MAX_URL_LENGTH ? (
                 <div role="alert" className="mt-3 border-l-2 border-warnline bg-warnbg p-3 text-small text-ink">
-                  <p className="font-medium">
-                    This brief is long ({longUrlWarning.length} chars) &mdash; the link may not open reliably. Send
-                    the Proposal PDF instead, or copy a shorter link with trimmed quotes.
-                  </p>
+                  <p className="font-medium">{t.longSnapshotWarning}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    <SecondaryButton
-                      className="min-h-[36px] px-3 text-small"
-                      onClick={() => {
-                        onCopy(longUrlWarning, "snapshot");
-                        setLongUrlWarning(null);
-                      }}
-                    >
-                      Copy anyway
-                    </SecondaryButton>
+                    {onGenerateProposalPdf ? (
+                      <SecondaryButton className="min-h-[36px] px-3 text-small" onClick={onGenerateProposalPdf}>
+                        {t.generateProposalPdf}
+                      </SecondaryButton>
+                    ) : null}
                     <PrimaryButton
                       className="min-h-[36px] px-3 text-small"
-                      onClick={() => void handleCopySnapshot(true, true)}
+                      onClick={() => void handleCopySnapshot(true)}
                     >
                       Copy shorter link (trim quotes)
                     </PrimaryButton>
@@ -281,15 +328,33 @@ export function BriefPage({
 
           {onSaveProfile ? (
             <section className="col-span-12 border border-line bg-surface p-5 md:col-span-5">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="eyebrow">Proposal header (optional)</p>
-                  <p className="mt-1 text-body font-medium text-ink">
-                    {profile?.name ? profile.name : "No studio header saved"}
-                  </p>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="eyebrow">{t.proposalHeaderHeading}</p>
+                  {profile?.name || profile?.tagline || profile?.contact || profile?.logoDataUrl ? (
+                    <div className="mt-2 flex items-start gap-2.5">
+                      {profile.logoDataUrl ? (
+                        <img
+                          src={profile.logoDataUrl}
+                          alt="Studio logo"
+                          className="h-9 w-9 shrink-0 object-contain"
+                        />
+                      ) : null}
+                      <div className="min-w-0">
+                        {profile.name ? <p className="text-body font-medium text-ink">{profile.name}</p> : null}
+                        {profile.tagline ? <p className="text-small text-muted">{profile.tagline}</p> : null}
+                        {profile.contact ? <p className="text-small text-muted">{profile.contact}</p> : null}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="mt-1 text-body font-medium text-ink">No studio header saved</p>
+                  )}
                 </div>
-                <SecondaryButton className="min-h-[36px] px-3 text-small" onClick={() => setProfileOpen((o) => !o)}>
-                  {profileOpen ? "Close" : profile?.name ? "Edit" : "Add header"}
+                <SecondaryButton
+                  className="min-h-[36px] shrink-0 whitespace-nowrap px-3 text-small"
+                  onClick={() => setProfileOpen((o) => !o)}
+                >
+                  {profileOpen ? "Close" : profile?.name ? t.editHeader : t.addHeader}
                 </SecondaryButton>
               </div>
               {profileOpen ? (
@@ -318,6 +383,34 @@ export function BriefPage({
                     value={contactDraft}
                     onChange={(e) => setContactDraft(e.target.value)}
                   />
+                  <div>
+                    <label className="text-small font-medium text-muted">
+                      Studio logo (optional, max 200 KB)
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleLogoUpload}
+                        className="mt-1 block w-full text-small text-muted"
+                      />
+                    </label>
+                    {logoError ? (
+                      <p role="alert" className="mt-1 text-small text-bad">
+                        {logoError}
+                      </p>
+                    ) : null}
+                    {logoDraft ? (
+                      <div className="mt-2 flex items-center gap-3">
+                        <img src={logoDraft} alt="Logo preview" className="h-10 w-10 border border-line object-contain" />
+                        <button
+                          type="button"
+                          className="text-small text-bad underline"
+                          onClick={() => setLogoDraft(undefined)}
+                        >
+                          Remove logo
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
                   <div className="flex flex-wrap gap-2">
                     <PrimaryButton
                       className="min-h-[36px] px-3 text-small"
@@ -326,6 +419,7 @@ export function BriefPage({
                           name: nameDraft,
                           tagline: taglineDraft,
                           contact: contactDraft,
+                          logoDataUrl: logoDraft,
                         });
                         setProfileOpen(false);
                       }}
@@ -338,6 +432,8 @@ export function BriefPage({
                         setNameDraft("");
                         setTaglineDraft("");
                         setContactDraft("");
+                        setLogoDraft(undefined);
+                        setLogoError(null);
                         onSaveProfile(null);
                         setProfileOpen(false);
                       }}

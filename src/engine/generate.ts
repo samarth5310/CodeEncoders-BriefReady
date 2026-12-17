@@ -95,7 +95,7 @@ export interface ChecklistGroup {
 export function generateChecklistGroups(points: ReviewPoint[], lang: OutputLang = "en"): ChecklistGroup[] {
   const t = BRIEF_I18N[lang];
   const confirmed = points
-    .filter((point) => isCitableConfirmedPoint(point) && DELIVERABLE_CATEGORIES.includes(point.category))
+    .filter((point) => isCitableConfirmedPoint(point))
     .sort(byPriority)
     .map((point) => ({ text: translatePointTitle(point.title, lang), quote: point.quote }));
 

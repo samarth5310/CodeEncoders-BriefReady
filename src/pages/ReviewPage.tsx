@@ -1,7 +1,11 @@
 import { useState } from "react";
 import type { ReviewPoint } from "../types";
 import { calculateReadiness, READINESS_FORMULA_TEXT, scopeRisk, type RedFlag } from "../engine/insights";
-import { importClientReply, type ReplyImportResult } from "../engine/reply";
+import {
+  applySelectedReplyUpdates,
+  importClientReply,
+  type ReplyImportResult,
+} from "../engine/reply";
 import type { ThreadAnalysis } from "../engine/thread";
 import { EmptyState, PageHeader, Pill } from "../ui/Card";
 import { Button, PrimaryButton, SecondaryButton } from "../ui/Button";
@@ -18,7 +22,7 @@ interface ReviewPageProps {
   clauses: string[];
   flags: RedFlag[];
   justAddedId: string | null;
-  onImportReply?: (reply: string) => void;
+  onImportReply?: (reply: string, customPoints?: ReviewPoint[]) => void;
   canUndoReply?: boolean;
   onUndoReply?: () => void;
   onUpdate: (next: ReviewPoint) => void;
@@ -60,6 +64,7 @@ export function ReviewPage({
   const [replyOpen, setReplyOpen] = useState(Boolean(replyText));
   const [replyDraft, setReplyDraft] = useState(replyText);
   const [preview, setPreview] = useState<ReplyImportResult | null>(null);
+  const [selectedUpdateIds, setSelectedUpdateIds] = useState<Set<string>>(new Set());
   if (points.length === 0) {
     return (
       <div>
@@ -73,11 +78,11 @@ export function ReviewPage({
     );
   }
 
-  const readiness = calculateReadiness(points);
-  const risk = scopeRisk(points);
+  const highContradictions = threadAnalysis?.contradictions.filter((c) => c.severity === "high") ?? [];
+  const readiness = calculateReadiness(points, highContradictions.length);
+  const risk = scopeRisk(points, highContradictions.length);
   const countOf = (label: string) => points.filter((point) => point.label === label).length;
   const criticalCount = readiness.criticalGaps.length;
-  const highContradictions = threadAnalysis?.contradictions.filter((c) => c.severity === "high") ?? [];
 
   return (
     <div>
@@ -186,19 +191,62 @@ export function ReviewPage({
                       <p className="font-medium text-ink">
                         Preview: Score {preview.before.score}/100 &rarr; {preview.after.score}/100 ({preview.after.status})
                         {" · "}
-                        +{preview.promotedIds.length + preview.addedIds.length} updated
+                        +{preview.updates.filter((u) => u.kind !== "removed").length} updates
                         {preview.removedIds.length > 0 ? ` · -${preview.removedIds.length} excluded` : ""}
                       </p>
+                      {preview.updates.length === 0 ? (
+                        <p className="mt-2 text-muted">
+                          No new Confirmed facts found &mdash; prior confirmations stay unchanged.
+                        </p>
+                      ) : (
+                        <ul className="mt-2 divide-y divide-line border-y border-line">
+                          {preview.updates.map((upd) => {
+                            const checked = selectedUpdateIds.has(upd.id);
+                            return (
+                              <li key={upd.id} className="flex items-start gap-2 py-2">
+                                <input
+                                  id={`upd-chk-${upd.id}`}
+                                  type="checkbox"
+                                  className="mt-0.5 h-4 w-4 shrink-0 accent-black"
+                                  checked={checked}
+                                  onChange={() => {
+                                    setSelectedUpdateIds((prev) => {
+                                      const next = new Set(prev);
+                                      if (next.has(upd.id)) next.delete(upd.id);
+                                      else next.add(upd.id);
+                                      return next;
+                                    });
+                                  }}
+                                />
+                                <label htmlFor={`upd-chk-${upd.id}`} className="flex-1 cursor-pointer">
+                                  <span className="font-medium text-ink">
+                                    {upd.category}:{" "}
+                                    {upd.beforeTitle ? `${upd.beforeTitle} → ` : ""}
+                                    {upd.afterTitle}
+                                  </span>{" "}
+                                  <span className="tag border-line text-muted">{upd.afterLabel}</span>
+                                  <span className="mt-0.5 block text-muted">&ldquo;{upd.quote}&rdquo;</span>
+                                </label>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
                       <div className="mt-2 flex flex-wrap gap-2">
                         <PrimaryButton
                           className="min-h-[36px] px-3 text-small"
                           onClick={() => {
-                            onImportReply(replyDraft);
+                            const combined = replyText ? `${replyText}\n${replyDraft}` : replyDraft;
+                            const appliedPoints =
+                              preview.updates.length > 0
+                                ? applySelectedReplyUpdates(points, preview, selectedUpdateIds, originalText, combined)
+                                : points;
+                            onImportReply(replyDraft, appliedPoints);
                             setPreview(null);
                             setReplyDraft("");
                           }}
                         >
-                          Accept &amp; Apply
+                          Accept &amp; Apply ({selectedUpdateIds.size})
                         </PrimaryButton>
                         <SecondaryButton
                           className="min-h-[36px] px-3 text-small"
@@ -213,7 +261,11 @@ export function ReviewPage({
                     <SecondaryButton
                       className="min-h-[40px] px-4 text-small"
                       disabled={replyDraft.trim().length === 0}
-                      onClick={() => setPreview(importClientReply(points, replyDraft, originalText))}
+                      onClick={() => {
+                        const res = importClientReply(points, replyDraft, originalText, replyText);
+                        setPreview(res);
+                        setSelectedUpdateIds(new Set(res.updates.map((u) => u.id)));
+                      }}
                     >
                       Preview diff
                     </SecondaryButton>

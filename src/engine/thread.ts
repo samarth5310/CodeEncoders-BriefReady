@@ -1,6 +1,6 @@
 import type { ReviewPoint } from "../types";
 import { analyse, enforceCitations, sortPoints } from "./classify";
-import { extractNegatedFeatures } from "./extractors";
+import { extractNegatedFeatures, extractNegatedPages } from "./extractors";
 import { calculateReadiness, scopeRisk, type ReadinessResult } from "./insights";
 
 export type SpeakerRole = "client" | "freelancer" | "unknown";
@@ -40,6 +40,8 @@ export interface ThreadContradiction {
   secondTurnIndex: number;
   secondSpeaker: string;
   secondQuote: string;
+  quotes?: string[];
+  questionText?: string;
 }
 
 export interface ThreadVersion {
@@ -202,10 +204,14 @@ function mergeCumulativePoints(
   let next = previous.map((p) => ({ ...p }));
 
   for (const neg of extractNegatedFeatures(message.text)) {
-    const existing = next.find(
-      (p) => p.category === "Features" && p.title.toLowerCase() === neg.title.toLowerCase(),
+    const isOrdering = neg.title.toLowerCase() === "online ordering";
+    const matching = next.filter(
+      (p) =>
+        p.category === "Features" &&
+        (p.title.toLowerCase() === neg.title.toLowerCase() ||
+          (isOrdering && p.title.toLowerCase() === "online payment")),
     );
-    if (existing) {
+    for (const existing of matching) {
       next = next.filter((p) => p.id !== existing.id);
       changes.push({
         id: `diff-${turnIndex}-${changes.length}`,
@@ -218,26 +224,75 @@ function mergeCumulativePoints(
         beforeQuote: existing.quote,
         afterQuote: neg.quote,
         severity: "medium",
-        summary: `Removed ${existing.title} (${message.speaker})`,
+        summary: `Removed: ${existing.title} (${message.speaker})`,
       });
-      if (existing.label === "confirmed" && existing.quote) {
+      if (existing.label === "confirmed" && existing.quote && existing.title.toLowerCase() === neg.title.toLowerCase()) {
+        const questionText = isOrdering
+          ? "Online ordering/UPI was added then withdrawn — confirm it is out of scope?"
+          : `${existing.title} was added then withdrawn — confirm it stays out of scope?`;
         contradictions.push({
           id: `con-${turnIndex}-${contradictions.length}`,
-          category: "Features",
+          category: `Features:${existing.title}`,
           severity: "medium",
-          summary: `Feature "${existing.title}" was confirmed earlier, now excluded ("${neg.quote}")`,
+          summary: `${existing.title} was confirmed earlier, now withdrawn ("${neg.quote}")`,
           firstTurnIndex: 0,
           firstSpeaker: "Earlier message",
           firstQuote: existing.quote,
           secondTurnIndex: turnIndex,
           secondSpeaker: message.speaker,
           secondQuote: neg.quote,
+          quotes: [existing.quote, neg.quote],
+          questionText,
         });
       }
     }
   }
 
-  const turnNonMissing = turnPoints.filter((p) => p.label !== "missing" && p.quote);
+  // Handle negated/removed Pages (e.g. "Also drop the Blog page")
+  for (const negPage of extractNegatedPages(message.text)) {
+    const pagesPoint = next.find((p) => p.category === "Pages" && p.label === "confirmed");
+    if (pagesPoint && pagesPoint.title.toLowerCase().includes(negPage.page.toLowerCase())) {
+      const listMatch = pagesPoint.title.replace(/^Pages\s*-\s*/i, "").split(/\s*,\s*/).filter(Boolean);
+      const remaining = listMatch.filter((pg) => pg.toLowerCase() !== negPage.page.toLowerCase());
+      if (remaining.length > 0) {
+        pagesPoint.title = `Pages - ${remaining.join(", ")}`;
+      } else {
+        next = next.filter((p) => p.id !== pagesPoint.id);
+      }
+      changes.push({
+        id: `diff-${turnIndex}-${changes.length}`,
+        turnIndex,
+        speaker: message.speaker,
+        timestamp: message.timestamp,
+        category: "Pages",
+        kind: "removed",
+        before: negPage.page,
+        beforeQuote: pagesPoint.quote,
+        afterQuote: negPage.quote,
+        severity: "medium",
+        summary: `Removed: ${negPage.page} page (${message.speaker})`,
+      });
+      contradictions.push({
+        id: `con-${turnIndex}-${contradictions.length}`,
+        category: `Pages:${negPage.page}`,
+        severity: "medium",
+        summary: `${negPage.page} page was added then dropped ("${negPage.quote}")`,
+        firstTurnIndex: 0,
+        firstSpeaker: "Earlier message",
+        firstQuote: pagesPoint.quote ?? negPage.page,
+        secondTurnIndex: turnIndex,
+        secondSpeaker: message.speaker,
+        secondQuote: negPage.quote,
+        quotes: [pagesPoint.quote ?? negPage.page, negPage.quote],
+        questionText: `${negPage.page} page was dropped — confirm it stays out?`,
+      });
+    }
+  }
+
+  // Avoid double-counting Scope "Excluded / deferred (...)" in points when already handled as Removed diff
+  const turnNonMissing = turnPoints.filter(
+    (p) => p.label !== "missing" && p.quote && !(p.category === "Scope" && p.title.startsWith("Excluded / deferred")),
+  );
 
   for (const incoming of turnNonMissing) {
     // Handle Features/Pages individually by title so multiple features accumulate rather than overwrite
@@ -336,6 +391,8 @@ function mergeCumulativePoints(
           secondTurnIndex: turnIndex,
           secondSpeaker: message.speaker,
           secondQuote: nextQuote,
+          quotes: [prevQuote, nextQuote],
+          questionText: `Confirm final budget: ₹${prevNum.toLocaleString("en-IN")} or ₹${nextNum.toLocaleString("en-IN")}?`,
         });
         next[existingIdx] = { ...incoming, id: prev.id };
         continue;
@@ -523,12 +580,32 @@ export function analyseThread(rawText: string): ThreadAnalysis {
     }
 
     allDiffs.push(...changes);
-    allContradictions.push(...contradictions);
+    for (const con of contradictions) {
+      const existingCon = allContradictions.find((c) => c.category === con.category);
+      if (existingCon) {
+        const chain = existingCon.quotes ?? [existingCon.firstQuote, existingCon.secondQuote];
+        if (!chain.includes(con.secondQuote)) chain.push(con.secondQuote);
+        existingCon.quotes = chain;
+        existingCon.secondQuote = con.secondQuote;
+        existingCon.secondSpeaker = con.secondSpeaker;
+        existingCon.secondTurnIndex = con.secondTurnIndex;
+        if (con.severity === "high") existingCon.severity = "high";
+        existingCon.summary = `${con.category} conflict chain: ${chain.map((q) => `"${q}"`).join(" → ")}`;
+        if (con.category === "Deadline") {
+          existingCon.questionText = `Confirm deadline: ${chain.join(", ")}?`;
+        } else if (con.category === "Budget") {
+          existingCon.questionText = `Confirm final budget: ${chain.join(" or ")}?`;
+        }
+      } else {
+        allContradictions.push(con);
+      }
+    }
+    const highCount = allContradictions.filter((c) => c.severity === "high").length;
     versions.push({
       version: i + 1,
       message: msg,
-      readiness: calculateReadiness(cumulative),
-      risk: scopeRisk(cumulative),
+      readiness: calculateReadiness(cumulative, highCount),
+      risk: scopeRisk(cumulative, highCount),
       points: cumulative,
       changes,
     });

@@ -384,10 +384,10 @@ describe("brief i18n dictionary and multi-language WhatsApp output", () => {
     expect(knBrief).toContain('[quote: "website"]');
 
     const budgetList = points("Build a website, budget is around 50000 rupees");
-    expect(budgetList.find((p) => p.category === "Budget")?.title).toBe("₹50,000");
-    expect(generateBrief(budgetList, "en")).toContain('Budget: ₹50,000 [quote: "budget is around 50000 rupees"]');
-    expect(generateBrief(budgetList, "hi")).toContain('बजट: ₹50,000 [quote: "budget is around 50000 rupees"]');
-    expect(generateBrief(budgetList, "kn")).toContain('ಬಜೆಟ್: ₹50,000 [quote: "budget is around 50000 rupees"]');
+    expect(budgetList.find((p) => p.category === "Budget")?.title).toBe("around ₹50,000 (approx.)");
+    expect(generateBrief(budgetList, "en")).toContain('Budget: around ₹50,000 (approx.) [quote: "budget is around 50000 rupees"]');
+    expect(generateBrief(budgetList, "hi")).toContain('बजट: लगभग ₹50,000 (अनुमानित) [quote: "budget is around 50000 rupees"]');
+    expect(generateBrief(budgetList, "kn")).toContain('ಬಜೆಟ್: ಸುಮಾರು ₹50,000 (ಅಂದಾಜು) [quote: "budget is around 50000 rupees"]');
 
     const enBrief = generateBrief(list, "en");
     expect(enBrief).toContain("PROJECT BRIEF - Website");

@@ -329,7 +329,7 @@ describe("extractor improvements and empty guard", () => {
 
     const budget = points.find((point) => point.category === "Budget");
     expect(budget?.label).toBe("confirmed");
-    expect(budget?.title).toBe("₹50,000");
+    expect(budget?.title).toBe("around ₹50,000 (approx.)");
     expect(budget?.quote).toContain("50000");
     expect(budget?.quote?.toLowerCase()).not.toBe("rs,");
 
@@ -368,9 +368,8 @@ describe("extractor improvements and empty guard", () => {
     expect(features).toContain("Delivery");
     expect(features).toContain("Takeaway");
     expect(features).toContain("Menu");
-    expect(features).toContain("Gallery / photos");
     expect(features).toContain("Contact form");
-    expect(features).toContain("WhatsApp button");
+    expect(features).toContain("WhatsApp order button");
 
     const content = points.find((point) => point.category === "Content");
     expect(content?.label).toBe("confirmed");

@@ -77,6 +77,16 @@ export interface BriefDictionary {
   proposalSummaryHeading: string;
   trimmedQuotesNote: string;
   snapshotFooterLine: string;
+  generateProposalPdf: string;
+  previewProposal: string;
+  shareableSnapshotHeading: string;
+  copySnapshotLink: string;
+  copiedCheck: string;
+  shareOnWhatsApp: string;
+  proposalHeaderHeading: string;
+  addHeader: string;
+  editHeader: string;
+  longSnapshotWarning: string;
 }
 
 export const BRIEF_I18N: Record<OutputLang, BriefDictionary> = {
@@ -152,6 +162,16 @@ export const BRIEF_I18N: Record<OutputLang, BriefDictionary> = {
       "Long quotes in this link were trimmed for URL length. Request the Proposal PDF from the sender for full verbatim text.",
     snapshotFooterLine:
       "Read-only snapshot generated with BriefReady. This link contains the brief data itself — no account or server involved. If anything differs from the PDF, the PDF + version applies.",
+    generateProposalPdf: "Generate Proposal PDF",
+    previewProposal: "Preview Proposal",
+    shareableSnapshotHeading: "Shareable Snapshot Link",
+    copySnapshotLink: "Copy Snapshot Link",
+    copiedCheck: "Copied ✓",
+    shareOnWhatsApp: "Share on WhatsApp",
+    proposalHeaderHeading: "Proposal header (optional)",
+    addHeader: "Add header",
+    editHeader: "Edit",
+    longSnapshotWarning: "Long link — some apps may truncate it; send the Proposal PDF instead.",
   },
   hi: {
     langName: "हिन्दी",
@@ -225,6 +245,16 @@ export const BRIEF_I18N: Record<OutputLang, BriefDictionary> = {
       "लिंक की लंबाई के लिए इस स्नैपशॉट में लंबे उद्धरण संक्षिप्त किए गए हैं। पूर्ण पाठ के लिए प्रेषक से प्रस्ताव PDF माँगें।",
     snapshotFooterLine:
       "BriefReady से बना केवल-पठनीय स्नैपशॉट। इस लिंक में स्वयं ब्रीफ डेटा है — कोई खाता या सर्वर शामिल नहीं। यदि PDF से कोई अंतर हो, तो PDF + संस्करण मान्य होगा।",
+    generateProposalPdf: "प्रस्ताव PDF बनाएँ",
+    previewProposal: "प्रस्ताव पूर्वावलोकन",
+    shareableSnapshotHeading: "शेयर करने योग्य स्नैपशॉट लिंक",
+    copySnapshotLink: "स्नैपशॉट लिंक कॉपी करें",
+    copiedCheck: "कॉपी हो गया ✓",
+    shareOnWhatsApp: "WhatsApp पर साझा करें",
+    proposalHeaderHeading: "प्रस्ताव हेडर (वैकल्पिक)",
+    addHeader: "हेडर जोड़ें",
+    editHeader: "संपादित करें",
+    longSnapshotWarning: "लंबा लिंक — कुछ ऐप इसे काट सकते हैं; इसके बजाय प्रस्ताव PDF भेजें।",
   },
   kn: {
     langName: "ಕನ್ನಡ",
@@ -298,6 +328,16 @@ export const BRIEF_I18N: Record<OutputLang, BriefDictionary> = {
       "ಲಿಂಕ್ ಉದ್ದಕ್ಕಾಗಿ ಈ ಸ್ನ್ಯಾಪ್‌ಶಾಟ್‌ನಲ್ಲಿ ದೀರ್ಘ ಉಲ್ಲೇಖಗಳನ್ನು ಸಂಕ್ಷಿಪ್ತಗೊಳಿಸಲಾಗಿದೆ. ಪೂರ್ಣ ಪಠ್ಯಕ್ಕಾಗಿ ಕಳುಹಿಸಿದವರಿಂದ ಪ್ರಸ್ತಾವನೆ PDF ಕೇಳಿ.",
     snapshotFooterLine:
       "BriefReady ನಿಂದ ರಚಿಸಲಾದ ಓದಲು-ಮಾತ್ರ ಸ್ನ್ಯಾಪ್‌ಶಾಟ್. ಈ ಲಿಂಕ್ ಬ್ರೀಫ್ ಡೇಟಾವನ್ನು ಸ್ವತಃ ಒಳಗೊಂಡಿದೆ — ಯಾವುದೇ ಖಾತೆ ಅಥವಾ ಸರ್ವರ್ ಇಲ್ಲ. PDF ಗಿಂತ ಭಿನ್ನವಾಗಿದ್ದರೆ, PDF + ಆವೃತ್ತಿ ಅನ್ವಯವಾಗುತ್ತದೆ.",
+    generateProposalPdf: "ಪ್ರಸ್ತಾವನೆ PDF ರಚಿಸಿ",
+    previewProposal: "ಪ್ರಸ್ತಾವನೆ ಪೂರ್ವವೀಕ್ಷಣೆ",
+    shareableSnapshotHeading: "ಹಂಚಿಕೊಳ್ಳಬಹುದಾದ ಸ್ನ್ಯಾಪ್‌ಶಾಟ್ ಲಿಂಕ್",
+    copySnapshotLink: "ಸ್ನ್ಯಾಪ್‌ಶಾಟ್ ಲಿಂಕ್ ನಕಲಿಸಿ",
+    copiedCheck: "ನಕಲಿಸಲಾಗಿದೆ ✓",
+    shareOnWhatsApp: "WhatsApp ನಲ್ಲಿ ಹಂಚಿಕೊಳ್ಳಿ",
+    proposalHeaderHeading: "ಪ್ರಸ್ತಾವನೆ ಹೆಡರ್ (ಐಚ್ಛಿಕ)",
+    addHeader: "ಹೆಡರ್ ಸೇರಿಸಿ",
+    editHeader: "ಸಂಪಾದಿಸಿ",
+    longSnapshotWarning: "ಉದ್ದವಾದ ಲಿಂಕ್ — ಕೆಲವು ಅಪ್ಲಿಕೇಶನ್‌ಗಳು ಇದನ್ನು ಕತ್ತರಿಸಬಹುದು; ಬದಲಿಗೆ ಪ್ರಸ್ತಾವನೆ PDF ಕಳುಹಿಸಿ.",
   },
 };
 
@@ -491,6 +531,39 @@ export function translatePointTitle(title: string, lang: OutputLang): string {
     const translatedInner = TITLE_I18N[lang][inner] ?? inner;
     const prefix = lang === "hi" ? "भविष्य / वैकल्पिक फीचर" : "ಭವಿಷ್ಯದ / ಐಚ್ಛಿಕ ವೈಶಿಷ್ಟ್ಯ";
     return `${prefix} (${translatedInner})`;
+  }
+  if (title.startsWith("Excluded / deferred (") && title.endsWith(")")) {
+    const inner = title.slice("Excluded / deferred (".length, -1);
+    const translatedInner = TITLE_I18N[lang][inner] ?? inner;
+    const prefix = lang === "hi" ? "हटाया गया / स्थगित" : "ಹೊರಗಿಡಲಾಗಿದೆ / ಮುಂದೂಡಲಾಗಿದೆ";
+    return `${prefix} (${translatedInner})`;
+  }
+  if (title.startsWith("Client (") && title.endsWith(")")) {
+    const inner = title.slice("Client (".length, -1)
+      .replace(/\btext\b/gi, lang === "hi" ? "टेक्स्ट" : "ಪಠ್ಯ")
+      .replace(/\bphotos\b/gi, lang === "hi" ? "फ़ोटो" : "ಫೋಟೋಗಳು")
+      .replace(/\bsupplies the content\b/gi, lang === "hi" ? "सामग्री देंगे" : "ವಿಷಯವನ್ನು ಒದಗಿಸುತ್ತಾರೆ");
+    return `${lang === "hi" ? "क्लाइंट" : "ಕ್ಲೈಂಟ್"} (${inner})`;
+  }
+  if (/^Live by /i.test(title) || /^Due /i.test(title)) {
+    const cleaned = title
+      .replace(/^Live by\s+/i, "")
+      .replace(/^Due\s+/i, "")
+      .replace("(year to be confirmed)", lang === "hi" ? "(वर्ष की पुष्टि बाकी)" : "(ವರ್ಷ ದೃಢೀಕರಿಸಬೇಕಾಗಿದೆ)");
+    return lang === "hi" ? `${cleaned} तक लाइव` : `${cleaned} ಒಳಗೆ ಲೈವ್`;
+  }
+  if (/^Revisions:\s*/i.test(title)) {
+    const val = title.replace(/^Revisions:\s*/i, "");
+    return `${BRIEF_I18N[lang].revisionsLabel}: ${val}`;
+  }
+  if (/^Approval:\s*/i.test(title)) {
+    const val = title.replace(/^Approval:\s*/i, "");
+    return `${BRIEF_I18N[lang].approvalLabel}: ${val}`;
+  }
+  if (/\(approx\.\)/i.test(title)) {
+    return title
+      .replace(/^around\s+/i, lang === "hi" ? "लगभग " : "ಸುಮಾರು ")
+      .replace(/\(approx\.\)/i, lang === "hi" ? "(अनुमानित)" : "(ಅಂದಾಜು)");
   }
   return title;
 }

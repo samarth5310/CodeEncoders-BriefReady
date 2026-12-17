@@ -258,10 +258,18 @@ export function ProposalPdfDocument({ data }: { data: ProposalData }) {
 
         {/* 1. Optional Freelancer / Studio Header — omitted completely if no profile */}
         {data.profile ? (
-          <View style={styles.profileHeader}>
-            {data.profile.name ? <MixedText text={data.profile.name} lang={lang} bold style={styles.profileName} /> : null}
-            {data.profile.tagline ? <MixedText text={data.profile.tagline} lang={lang} style={styles.profileMeta} /> : null}
-            {data.profile.contact ? <MixedText text={data.profile.contact} lang={lang} style={styles.profileMeta} /> : null}
+          <View style={[styles.profileHeader, { flexDirection: "row", alignItems: "center" }]}>
+            {data.profile.logoDataUrl ? (
+              <Image
+                src={data.profile.logoDataUrl}
+                style={{ width: 32, height: 32, marginRight: 10, objectFit: "contain" }}
+              />
+            ) : null}
+            <View>
+              {data.profile.name ? <MixedText text={data.profile.name} lang={lang} bold style={styles.profileName} /> : null}
+              {data.profile.tagline ? <MixedText text={data.profile.tagline} lang={lang} style={styles.profileMeta} /> : null}
+              {data.profile.contact ? <MixedText text={data.profile.contact} lang={lang} style={styles.profileMeta} /> : null}
+            </View>
           </View>
         ) : null}
 
@@ -343,6 +351,16 @@ export function ProposalPdfDocument({ data }: { data: ProposalData }) {
             style={{ fontSize: 9, color: INK }}
           />
         </View>
+
+        {/* 7.5 Open Questions (if any) */}
+        {data.openQuestions && data.openQuestions.length > 0 ? (
+          <View wrap={false}>
+            <MixedText text={t.questionsForClient} lang={lang} bold style={styles.sectionHeading} />
+            {data.openQuestions.map((q, idx) => (
+              <MixedText key={idx} text={`${idx + 1}. ${q}`} lang={lang} style={styles.lockItem} />
+            ))}
+          </View>
+        ) : null}
 
         {/* 8. Sign-off Block */}
         <View style={styles.signOffBox} wrap={false}>

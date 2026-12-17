@@ -84,9 +84,9 @@ describe("Thread + Contradiction Engine", () => {
     const flags = detectRedFlags(raw, thread.finalPoints);
     expect(flags.some((f) => f.rule.phrase === "quickly")).toBe(false);
 
-    // HIGH contradiction becomes an explicit P0 question
+    // Both Booking withdrawal and HIGH Budget contradiction become explicit P0 questions
     const questions = openQuestions(thread.finalPoints, "en", thread.contradictions);
-    expect(questions[0]?.priority).toBe("P0");
-    expect(questions[0]?.question).toMatch(/Resolve Budget conflict/i);
+    expect(questions.some((q) => q.priority === "P0" && /Confirm final budget/i.test(q.question))).toBe(true);
+    expect(questions.some((q) => q.priority === "P0" && /Booking was added then withdrawn/i.test(q.question))).toBe(true);
   });
 });

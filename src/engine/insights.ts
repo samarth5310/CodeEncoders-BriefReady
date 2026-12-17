@@ -68,7 +68,7 @@ export interface ReadinessResult {
  * R = round((sum(w_c * s_c) / sum(w_c)) * 100) across all applicable categories.
  * Critical-gap override: any Critical Missing -> Not Ready / High; any Critical Unclear -> Needs Clarification / Medium.
  */
-export function calculateReadiness(points: ReviewPoint[]): ReadinessResult {
+export function calculateReadiness(points: ReviewPoint[], highContradictions = 0): ReadinessResult {
   if (points.length === 0) {
     return { score: 0, status: "Not Ready", risk: "High", criticalGaps: [], earnedWeight: 0, totalWeight: 0 };
   }
@@ -103,7 +103,7 @@ export function calculateReadiness(points: ReviewPoint[]): ReadinessResult {
   if (criticalGaps.some((point) => point.label === "missing")) {
     status = "Not Ready";
     risk = "High";
-  } else if (criticalGaps.length > 0) {
+  } else if (criticalGaps.length > 0 || highContradictions > 0) {
     status = "Needs Clarification";
     risk = "Medium";
   } else if (score >= 85) {
@@ -138,11 +138,14 @@ export interface Risk {
   unclear: number;
 }
 
-export function scopeRisk(points: ReviewPoint[]): Risk {
+export function scopeRisk(points: ReviewPoint[], highContradictions = 0): Risk {
   const missing = points.filter((point) => point.label === "missing").length;
   const unclear = points.filter((point) => point.label === "unclear").length;
-  const { risk, criticalGaps } = calculateReadiness(points);
+  const { risk, criticalGaps } = calculateReadiness(points, highContradictions);
   const parts: string[] = [];
+  if (highContradictions > 0) {
+    parts.push(`${highContradictions} high-severity contradiction${highContradictions === 1 ? "" : "s"}`);
+  }
   if (criticalGaps.length > 0) {
     parts.push(`${criticalGaps.length} critical decision${criticalGaps.length === 1 ? "" : "s"} unresolved`);
   }
@@ -228,6 +231,7 @@ export interface ContradictionInput {
   summary: string;
   firstQuote: string;
   secondQuote: string;
+  questionText?: string;
 }
 
 export function openQuestions(
@@ -235,12 +239,18 @@ export function openQuestions(
   lang: OutputLang = "en",
   contradictions: ContradictionInput[] = [],
 ): OpenQuestion[] {
-  const conflictQuestions: OpenQuestion[] = contradictions
-    .filter((c) => c.severity === "high")
-    .map((c) => ({
-      priority: "P0" as Priority,
-      question: `Resolve ${c.category} conflict: "${c.firstQuote}" vs "${c.secondQuote}" — which should we lock in?`,
-    }));
+  const seenQuestions = new Set<string>();
+  const conflictQuestions: OpenQuestion[] = [];
+  for (const c of contradictions) {
+    if (c.severity !== "high" && c.severity !== "medium") continue;
+    const text =
+      c.questionText ??
+      `Resolve ${c.category} conflict: "${c.firstQuote}" vs "${c.secondQuote}" — which should we lock in?`;
+    const key = text.toLowerCase();
+    if (seenQuestions.has(key)) continue;
+    seenQuestions.add(key);
+    conflictQuestions.push({ priority: "P0" as Priority, question: text });
+  }
 
   const pointQuestions = points
     .filter((point) => point.label === "unclear" || point.label === "missing")

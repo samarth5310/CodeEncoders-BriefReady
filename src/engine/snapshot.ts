@@ -26,7 +26,7 @@ export type SnapshotDecodeResult =
   | { ok: true; payload: SnapshotPayload }
   | { ok: false; error: string; unsupportedVersion?: boolean };
 
-export const SNAPSHOT_MAX_URL_LENGTH = 8000;
+export const SNAPSHOT_MAX_URL_LENGTH = 1800;
 const TRIM_QUOTE_LIMIT = 120;
 
 function trimQuote(quote: string, maxLen = TRIM_QUOTE_LIMIT): string {

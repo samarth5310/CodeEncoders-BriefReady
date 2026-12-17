@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ReviewPoint } from "./types";
 import { analyse, createPoint } from "./engine/classify";
 import { importClientReply, type ReplyImportResult } from "./engine/reply";
+import { analyseThread, isMultiTurnThread, type ThreadAnalysis } from "./engine/thread";
 import {
   formatChecklistGroups,
   generateBrief,
@@ -91,6 +92,7 @@ export default function App() {
   const [showWhatsNew, setShowWhatsNew] = useState(false);
   const [replyText, setReplyText] = useState("");
   const [replySummary, setReplySummary] = useState<ReplyImportResult | null>(null);
+  const [threadAnalysis, setThreadAnalysis] = useState<ThreadAnalysis | null>(null);
 
   useEffect(() => {
     persistHistory(history);
@@ -143,9 +145,12 @@ export default function App() {
       setError(TOO_SHORT);
       return;
     }
-    const result = analyse(value);
-    setAnalysis({ originalText: result.originalText });
-    setPoints(result.points);
+    const isThread = isMultiTurnThread(value);
+    const thread = isThread ? analyseThread(value) : null;
+    const resultPoints = thread ? thread.finalPoints : analyse(value).points;
+    setAnalysis({ originalText: value.trim() });
+    setPoints(resultPoints);
+    setThreadAnalysis(thread);
     setRawText(value);
     setError(null);
     setJustAddedId(null);
@@ -161,8 +166,8 @@ export default function App() {
     // Save on Analyse only, one row per raw text: re-analysing moves it to the top.
     setHistory((current) => {
       const next = [
-        { id: entryId, savedAt: now, request: result.originalText, points: result.points, briefDraft: null },
-        ...current.filter((entry) => entry.request !== result.originalText),
+        { id: entryId, savedAt: now, request: value.trim(), points: resultPoints, briefDraft: null },
+        ...current.filter((entry) => entry.request !== value.trim()),
       ].slice(0, HISTORY_MAX);
       persistHistory(next);
       return next;
@@ -197,6 +202,7 @@ export default function App() {
     setBriefDraft(null);
     setReplyText("");
     setReplySummary(null);
+    setThreadAnalysis(null);
     setActiveHistoryId(null);
     setOutputLang("en");
     setPage("new");
@@ -291,6 +297,7 @@ export default function App() {
     setBriefDraft(entry.briefDraft ?? null);
     setReplyText(entry.replyText ?? "");
     setReplySummary(null);
+    setThreadAnalysis(isMultiTurnThread(entry.request) ? analyseThread(entry.request) : null);
     setPage("review");
     window.scrollTo({ top: 0 });
   };
@@ -430,6 +437,7 @@ export default function App() {
                 justAddedId={justAddedId}
                 replyText={replyText}
                 replySummary={replySummary}
+                threadAnalysis={threadAnalysis}
                 onImportReply={(reply) => handleImportReply(reply, false)}
                 onUpdate={handleUpdate}
                 onDelete={handleDelete}
@@ -452,6 +460,7 @@ export default function App() {
                 copyFailed={copyFailed}
                 onCopy={(value, key) => void handleCopy(value, key)}
                 allText={allText}
+                threadAnalysis={threadAnalysis}
                 lang={outputLang}
                 onChangeLang={setOutputLang}
                 onDownloadPdf={() => void handleDownloadPdf()}

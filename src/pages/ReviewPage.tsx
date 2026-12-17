@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ReviewPoint } from "../types";
 import { calculateReadiness, READINESS_FORMULA_TEXT, scopeRisk, type RedFlag } from "../engine/insights";
 import type { ReplyImportResult } from "../engine/reply";
+import type { ThreadAnalysis } from "../engine/thread";
 import { EmptyState, PageHeader, Pill } from "../ui/Card";
 import { Button, PrimaryButton, SecondaryButton } from "../ui/Button";
 import { PageActions } from "../ui/Stepper";
@@ -12,6 +13,7 @@ interface ReviewPageProps {
   originalText: string;
   replyText?: string;
   replySummary?: ReplyImportResult | null;
+  threadAnalysis?: ThreadAnalysis | null;
   points: ReviewPoint[];
   clauses: string[];
   flags: RedFlag[];
@@ -38,6 +40,7 @@ export function ReviewPage({
   originalText,
   replyText = "",
   replySummary = null,
+  threadAnalysis = null,
   points,
   clauses,
   flags,
@@ -186,6 +189,63 @@ export function ReviewPage({
       </div>
 
       <div className="mt-12">
+        {threadAnalysis?.isThread ? (
+          <section className="mb-8 border-t border-black pt-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-h2">Thread Timeline &amp; Contradictions</h2>
+              <span className="tag border-black text-ink">
+                {threadAnalysis.messages.length} messages &middot; {threadAnalysis.contradictions.length} conflict
+                {threadAnalysis.contradictions.length === 1 ? "" : "s"}
+              </span>
+            </div>
+
+            {threadAnalysis.contradictions.length > 0 ? (
+              <div className="mt-4 space-y-3">
+                {threadAnalysis.contradictions.map((con) => (
+                  <div key={con.id} className="border-l-2 border-badline bg-badbg px-4 py-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="tag border-badline text-bad">{con.severity.toUpperCase()}</span>
+                      <span className="text-body font-medium text-ink">{con.summary}</span>
+                    </div>
+                    <p className="mt-1.5 text-small text-muted">
+                      &ldquo;{con.firstQuote}&rdquo; &rarr; &ldquo;{con.secondQuote}&rdquo; ({con.secondSpeaker})
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 text-small text-muted">No contradictions detected across the thread.</p>
+            )}
+
+            <ol className="mt-4 divide-y divide-line border-y border-line">
+              {threadAnalysis.versions.map((ver) => (
+                <li key={ver.version} className="py-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="text-body font-medium text-ink">
+                      v{ver.version} &middot; {ver.message.speaker}
+                      {ver.message.timestamp ? (
+                        <span className="ml-2 text-small font-normal text-muted">{ver.message.timestamp}</span>
+                      ) : null}
+                    </p>
+                    <span className="text-small tabular-nums text-muted">
+                      Score {ver.readiness.score}/100 &middot; Risk {ver.risk.level}
+                    </span>
+                  </div>
+                  {ver.changes.length > 0 ? (
+                    <ul className="mt-1.5 list-disc space-y-1 pl-5 text-small text-muted">
+                      {ver.changes.map((chg) => (
+                        <li key={chg.id}>
+                          <span className="font-medium text-ink">{chg.summary}</span> &middot; &ldquo;{chg.afterQuote}&rdquo;
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+          </section>
+        ) : null}
+
         {GROUPS.map((group) => {
           const items = points.filter((point) => point.label === group.label);
           return (

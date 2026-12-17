@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { DEMO_REQUESTS, SAMPLE_PROMPTS } from "../data/samples";
+import { parseThread } from "../engine/thread";
 import { Button, PrimaryButton, SecondaryButton } from "../ui/Button";
 import { Card, PageHeader } from "../ui/Card";
 
@@ -15,6 +16,12 @@ interface NewBriefPageProps {
 
 const DEMO_LABELS = ["Run Demo 1: Vague website", "Run Demo 2: Bakery logo", "Run Demo 3: Bagalkot app"];
 
+const SAMPLE_THREAD_DEMO = [
+  "12/10/2026, 10:15 am - Client: Build an app for food delivery in Bagalkot with login, budget 50000, need it by tomorrow",
+  "12/10/2026, 11:02 am - Me: Please confirm the exact launch date and whether online payment is needed.",
+  "12/10/2026, 2:40 pm - Client: Actually budget is 30000 only, deliver by 15 March, and add payment and order tracking too.",
+].join("\n");
+
 const STEPS = [
   { title: "1. Paste", detail: "The client's message, word for word" },
   { title: "2. Review", detail: "Confirmed, Unclear and Missing, with quotes" },
@@ -24,6 +31,8 @@ const STEPS = [
 export function NewBriefPage({ text, error, onChange, onClear, onAnalyse, onRunDemo, onHome }: NewBriefPageProps) {
   const [demoStep, setDemoStep] = useState(0);
   const prompts = SAMPLE_PROMPTS;
+  const threadMessages = parseThread(text);
+  const isThread = threadMessages.length >= 2;
   const cyclePrompt = () => {
     const prompt = prompts[demoStep % prompts.length];
     setDemoStep((step) => step + 1);
@@ -61,8 +70,13 @@ export function NewBriefPage({ text, error, onChange, onClear, onAnalyse, onRunD
               aria-describedby="request-hint"
             />
             <p id="request-hint" className="mt-2 text-small text-muted">
-              The whole message, not a summary. Every quote comes from this text.
+              The whole message, or a full WhatsApp chat thread. Every quote comes from this text.
             </p>
+            {isThread ? (
+              <p className="mt-2 border-l-2 border-okline bg-okbg px-3 py-1.5 text-small text-ok">
+                Multi-turn thread detected ({threadMessages.length} messages) &mdash; timeline diff &amp; contradiction check enabled.
+              </p>
+            ) : null}
 
             {error ? (
               <p role="alert" className="mt-4 border-l-2 border-badline bg-badbg px-3 py-2 text-body text-bad">
@@ -101,6 +115,17 @@ export function NewBriefPage({ text, error, onChange, onClear, onAnalyse, onRunD
                     {DEMO_LABELS[index] ?? `Run Demo ${index + 1}`}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  className="chip"
+                  title={SAMPLE_THREAD_DEMO}
+                  onClick={() => {
+                    onChange(SAMPLE_THREAD_DEMO);
+                    onRunDemo(SAMPLE_THREAD_DEMO);
+                  }}
+                >
+                  Run Thread Demo (WhatsApp)
+                </button>
               </div>
             </div>
 

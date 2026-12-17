@@ -1,5 +1,6 @@
 import type { ReviewPoint } from "../types";
 import type { ChecklistGroup } from "../engine/generate";
+import { formatThreadDiff, type ThreadAnalysis } from "../engine/thread";
 import { BRIEF_I18N, OUTPUT_LANGUAGES, translatePointTitle, type OutputLang } from "../i18n/brief";
 import { Card, PageHeader } from "../ui/Card";
 import { PrimaryButton, SecondaryButton } from "../ui/Button";
@@ -16,6 +17,7 @@ interface BriefPageProps {
   copyFailed: string | null;
   onCopy: (value: string, key: string) => void;
   allText: string;
+  threadAnalysis?: ThreadAnalysis | null;
   lang?: OutputLang;
   onChangeLang?: (lang: OutputLang) => void;
   onDownloadPdf: () => void;
@@ -43,6 +45,7 @@ export function BriefPage({
   copyFailed,
   onCopy,
   allText,
+  threadAnalysis = null,
   lang = "en",
   onChangeLang,
   onDownloadPdf,
@@ -172,6 +175,20 @@ export function BriefPage({
         ) : null}
       </div>
       <p className="mt-4 text-small text-muted">{t.formulaText}</p>
+      {threadAnalysis?.isThread ? (
+        <section className="mt-8 border border-line bg-surface p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+            <h2 className="text-h2">Versioned Brief Diff ({threadAnalysis.versions.length} turns)</h2>
+            <SecondaryButton onClick={() => onCopy(formatThreadDiff(threadAnalysis), "diff")}>
+              <CopyIcon />
+              {copied === "diff" ? "Copied" : "Copy Diff"}
+            </SecondaryButton>
+          </div>
+          <pre className="mt-4 whitespace-pre-wrap font-mono text-small leading-relaxed text-ink">
+            {formatThreadDiff(threadAnalysis)}
+          </pre>
+        </section>
+      ) : null}
       <span className="sr-only" aria-live="polite">
         {copied === "brief" || copied === "all" ? "Copied" : copyFailed === "all" ? "Copy failed" : ""}
       </span>

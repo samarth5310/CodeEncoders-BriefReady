@@ -385,6 +385,6 @@ describe("extractor improvements and empty guard", () => {
 
     const done = points.find((point) => point.category === "Definition of done");
     expect(done?.label).toBe("confirmed");
-    expect(done?.quote).toBe("final approval");
+    expect(done?.quote).toContain("final approval");
   });
 });

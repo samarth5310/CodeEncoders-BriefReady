@@ -416,7 +416,7 @@ describe("design-system components", () => {
     const html = render(createElement(App));
     expect(html).toContain("Current: Light mode (click for Dark)");
     expect(html).toContain('aria-pressed="false"');
-    expect(html).toContain("What&#x27;s new in Round 2");
+    expect(html).toContain("What&#x27;s new in Round 3");
     expect(render(createElement(ThemeToggle, { theme: "dark", onToggle: noop }))).toContain(
       "Current: Dark mode (click for Light)",
     );

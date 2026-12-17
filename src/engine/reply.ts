@@ -1,6 +1,6 @@
 import type { ReviewPoint } from "../types";
 import { enforceCitations, nextPointId, sortPoints } from "./classify";
-import { extractPoints, type RawPoint } from "./extractors";
+import { extractNegatedFeatures, extractPoints, type RawPoint } from "./extractors";
 import { calculateReadiness, type ReadinessResult } from "./insights";
 import { scanVagueTerms, vagueReason } from "./vagueTerms";
 
@@ -10,6 +10,7 @@ export interface ReplyImportResult {
   after: ReadinessResult;
   promotedIds: string[];
   addedIds: string[];
+  removedIds: string[];
 }
 
 const SHORT_PLATFORM_RE =
@@ -84,10 +85,11 @@ export function importClientReply(
   existingPoints: ReviewPoint[],
   replyText: string,
   originalText: string,
+  priorReplyText = "",
 ): ReplyImportResult {
   const before = calculateReadiness(existingPoints);
   if (!replyText || replyText.trim().length === 0) {
-    return { points: existingPoints, before, after: before, promotedIds: [], addedIds: [] };
+    return { points: existingPoints, before, after: before, promotedIds: [], addedIds: [], removedIds: [] };
   }
 
   const { points: rawExtracted } = extractPoints(replyText);
@@ -112,6 +114,35 @@ export function importClientReply(
   let working = existingPoints.map((point) => ({ ...point }));
   const promotedIds: string[] = [];
   const addedIds: string[] = [];
+  const removedIds: string[] = [];
+
+  // 0. Negation / removal handling: "No tracking", "drop payment", "too much for now" must exclude/remove, never Confirm.
+  const negatedFeatures = extractNegatedFeatures(replyText);
+  for (const neg of negatedFeatures) {
+    const matching = working.filter(
+      (p) => p.category === "Features" && p.title.toLowerCase() === neg.title.toLowerCase(),
+    );
+    for (const m of matching) {
+      removedIds.push(m.id);
+    }
+    working = working.filter(
+      (p) => !(p.category === "Features" && p.title.toLowerCase() === neg.title.toLowerCase()),
+    );
+    const scopeTitle = `Excluded / deferred (${neg.title})`;
+    if (!working.some((p) => p.category === "Scope" && p.title === scopeTitle)) {
+      const id = nextPointId();
+      working.push({
+        id,
+        category: "Scope",
+        title: scopeTitle,
+        label: "unclear",
+        quote: neg.quote,
+        quoteSource: "reply",
+        reason: "Explicitly excluded or deferred in client reply, not confirmed.",
+      });
+      addedIds.push(id);
+    }
+  }
 
   // 1. Handle Features (one reply can confirm multiple features at once)
   const confirmedFeatures = replyCandidates.filter((p) => p.category === "Features" && p.label === "confirmed");
@@ -157,6 +188,21 @@ export function importClientReply(
     const alreadyConfirmed = working.some(
       (p) => p.category === candidate.category && p.label === "confirmed",
     );
+    if (alreadyConfirmed && (candidate.category === "Deadline" || candidate.category === "Budget") && candidate.label === "confirmed") {
+      const idx = working.findIndex((p) => p.category === candidate.category);
+      if (idx >= 0) {
+        working[idx] = {
+          ...working[idx],
+          title: candidate.title,
+          label: "confirmed",
+          quote: candidate.quote,
+          quoteSource: "reply",
+          reason: candidate.reason,
+        };
+        promotedIds.push(working[idx].id);
+      }
+      continue;
+    }
     if (!alreadyConfirmed && candidate.label === "confirmed") {
       const id = nextPointId();
       working.push({
@@ -172,8 +218,18 @@ export function importClientReply(
     }
   }
 
-  const finalPoints = sortPoints(enforceCitations(working, originalText, replyText));
+  // Ensure Deadline is never duplicated (keep the first/confirmed Deadline only)
+  let seenDeadline = false;
+  working = working.filter((p) => {
+    if (p.category !== "Deadline") return true;
+    if (seenDeadline) return false;
+    seenDeadline = true;
+    return true;
+  });
+
+  const allReplyText = priorReplyText ? `${priorReplyText}\n${replyText}` : replyText;
+  const finalPoints = sortPoints(enforceCitations(working, originalText, allReplyText));
   const after = calculateReadiness(finalPoints);
 
-  return { points: finalPoints, before, after, promotedIds, addedIds };
+  return { points: finalPoints, before, after, promotedIds, addedIds, removedIds };
 }

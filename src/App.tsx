@@ -92,6 +92,11 @@ export default function App() {
   const [showWhatsNew, setShowWhatsNew] = useState(false);
   const [replyText, setReplyText] = useState("");
   const [replySummary, setReplySummary] = useState<ReplyImportResult | null>(null);
+  const [replyUndo, setReplyUndo] = useState<{
+    points: ReviewPoint[];
+    replyText: string;
+    briefDraft: string | null;
+  } | null>(null);
   const [threadAnalysis, setThreadAnalysis] = useState<ThreadAnalysis | null>(null);
 
   useEffect(() => {
@@ -117,11 +122,21 @@ export default function App() {
     [checklistGroups, included],
   );
   const checklistText = useMemo(() => formatChecklistGroups(filteredChecklistGroups), [filteredChecklistGroups]);
+  const contradictions = threadAnalysis?.contradictions ?? [];
   const questions = useMemo(() => generateQuestions(points, outputLang), [points, outputLang]);
-  const askMessage = useMemo(() => generateAskMessage(points, outputLang), [points, outputLang]);
-  const askEmail = useMemo(() => generateAskEmail(points, outputLang), [points, outputLang]);
-  const asks = useMemo(() => openQuestions(points, outputLang), [points, outputLang]);
-  const flags = useMemo(() => detectRedFlags(originalText), [originalText]);
+  const askMessage = useMemo(
+    () => generateAskMessage(points, outputLang, contradictions),
+    [points, outputLang, contradictions],
+  );
+  const askEmail = useMemo(
+    () => generateAskEmail(points, outputLang, contradictions),
+    [points, outputLang, contradictions],
+  );
+  const asks = useMemo(
+    () => openQuestions(points, outputLang, contradictions),
+    [points, outputLang, contradictions],
+  );
+  const flags = useMemo(() => detectRedFlags(originalText, points), [originalText, points]);
   const toConfirm = useMemo(
     () => points.filter((point) => point.label === "missing" || point.label === "unclear"),
     [points],
@@ -202,6 +217,7 @@ export default function App() {
     setBriefDraft(null);
     setReplyText("");
     setReplySummary(null);
+    setReplyUndo(null);
     setThreadAnalysis(null);
     setActiveHistoryId(null);
     setOutputLang("en");
@@ -210,14 +226,30 @@ export default function App() {
   };
 
   const handleImportReply = (reply: string, goToReview = false) => {
-    const result = importClientReply(points, reply, originalText);
+    const combinedReply = replyText ? `${replyText}\n${reply}` : reply;
+    const result = importClientReply(points, reply, originalText, replyText);
+    setReplyUndo({
+      points: points.map((p) => ({ ...p })),
+      replyText,
+      briefDraft,
+    });
     setPoints(result.points);
-    setReplyText(reply);
+    setReplyText(combinedReply);
     setReplySummary(result);
     setBriefDraft(null);
     setJustAddedId(null);
-    syncActiveHistory(result.points, null, reply);
+    syncActiveHistory(result.points, null, combinedReply);
     if (goToReview) go("review");
+  };
+
+  const handleUndoReply = () => {
+    if (!replyUndo) return;
+    setPoints(replyUndo.points);
+    setReplyText(replyUndo.replyText);
+    setBriefDraft(replyUndo.briefDraft);
+    setReplySummary(null);
+    setReplyUndo(null);
+    syncActiveHistory(replyUndo.points, replyUndo.briefDraft, replyUndo.replyText);
   };
 
   const handleUpdate = (next: ReviewPoint) => {
@@ -297,6 +329,7 @@ export default function App() {
     setBriefDraft(entry.briefDraft ?? null);
     setReplyText(entry.replyText ?? "");
     setReplySummary(null);
+    setReplyUndo(null);
     setThreadAnalysis(isMultiTurnThread(entry.request) ? analyseThread(entry.request) : null);
     setPage("review");
     window.scrollTo({ top: 0 });
@@ -341,7 +374,7 @@ export default function App() {
                 aria-expanded={showWhatsNew}
                 className="masthead-link px-1 sm:px-2"
               >
-                What&apos;s new in Round 2
+                What&apos;s new in Round 3
               </button>
               <ThemeToggle theme={theme} onToggle={toggleTheme} />
             </div>
@@ -383,9 +416,9 @@ export default function App() {
 
       <main id="content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8 md:px-8 md:py-12">
         {showWhatsNew ? (
-          <section aria-label="What changed in Round 2" className="mb-8 border border-black bg-surface p-6">
+          <section aria-label="What changed in Round 3" className="mb-8 border border-black bg-surface p-6">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
-              <h2 className="text-h2">What&apos;s new in Round 2</h2>
+              <h2 className="text-h2">What&apos;s new in Round 3</h2>
               <button
                 type="button"
                 onClick={() => setShowWhatsNew(false)}
@@ -439,6 +472,8 @@ export default function App() {
                 replySummary={replySummary}
                 threadAnalysis={threadAnalysis}
                 onImportReply={(reply) => handleImportReply(reply, false)}
+                canUndoReply={replyUndo !== null}
+                onUndoReply={handleUndoReply}
                 onUpdate={handleUpdate}
                 onDelete={handleDelete}
                 onAdd={handleAdd}

@@ -67,4 +67,26 @@ describe("Thread + Contradiction Engine", () => {
     expect(diff).toContain("CONTRADICTIONS DETECTED");
     expect(diff).toContain("[HIGH]");
   });
+
+  it("removes confirmed features when a later turn negates them and turns HIGH contradictions into open questions", async () => {
+    const { openQuestions, detectRedFlags } = await import("../insights");
+    const raw = [
+      "Client: Build a website quickly with booking and payment, budget 50000",
+      "Client: Drop booking, budget 30000, deliver by Friday",
+    ].join("\n");
+
+    const thread = analyseThread(raw);
+    const confirmedFeatures = thread.finalPoints.filter((p) => p.category === "Features" && p.label === "confirmed").map((p) => p.title);
+    expect(confirmedFeatures).not.toContain("Booking");
+    expect(thread.diffs.some((d) => d.kind === "removed" && d.category === "Features")).toBe(true);
+
+    // Stale "quickly" red flag is cleared once Deadline is confirmed ("by Friday")
+    const flags = detectRedFlags(raw, thread.finalPoints);
+    expect(flags.some((f) => f.rule.phrase === "quickly")).toBe(false);
+
+    // HIGH contradiction becomes an explicit P0 question
+    const questions = openQuestions(thread.finalPoints, "en", thread.contradictions);
+    expect(questions[0]?.priority).toBe("P0");
+    expect(questions[0]?.question).toMatch(/Resolve Budget conflict/i);
+  });
 });

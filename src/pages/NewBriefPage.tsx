@@ -74,7 +74,7 @@ export function NewBriefPage({ text, error, onChange, onClear, onAnalyse, onRunD
             </p>
             {isThread ? (
               <p className="mt-2 border-l-2 border-okline bg-okbg px-3 py-1.5 text-small text-ok">
-                Multi-turn thread detected ({threadMessages.length} messages) &mdash; timeline diff &amp; contradiction check enabled.
+                Multi-turn thread detected ({threadMessages.length}{" "}messages) &mdash; timeline diff &amp; contradiction check enabled.
               </p>
             ) : null}
 

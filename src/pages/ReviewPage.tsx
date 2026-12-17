@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ReviewPoint } from "../types";
 import { calculateReadiness, READINESS_FORMULA_TEXT, scopeRisk, type RedFlag } from "../engine/insights";
-import type { ReplyImportResult } from "../engine/reply";
+import { importClientReply, type ReplyImportResult } from "../engine/reply";
 import type { ThreadAnalysis } from "../engine/thread";
 import { EmptyState, PageHeader, Pill } from "../ui/Card";
 import { Button, PrimaryButton, SecondaryButton } from "../ui/Button";
@@ -19,6 +19,8 @@ interface ReviewPageProps {
   flags: RedFlag[];
   justAddedId: string | null;
   onImportReply?: (reply: string) => void;
+  canUndoReply?: boolean;
+  onUndoReply?: () => void;
   onUpdate: (next: ReviewPoint) => void;
   onDelete: (id: string) => void;
   onAdd: () => void;
@@ -46,6 +48,8 @@ export function ReviewPage({
   flags,
   justAddedId,
   onImportReply,
+  canUndoReply = false,
+  onUndoReply,
   onUpdate,
   onDelete,
   onAdd,
@@ -55,6 +59,7 @@ export function ReviewPage({
 }: ReviewPageProps) {
   const [replyOpen, setReplyOpen] = useState(Boolean(replyText));
   const [replyDraft, setReplyDraft] = useState(replyText);
+  const [preview, setPreview] = useState<ReplyImportResult | null>(null);
   if (points.length === 0) {
     return (
       <div>
@@ -72,6 +77,7 @@ export function ReviewPage({
   const risk = scopeRisk(points);
   const countOf = (label: string) => points.filter((point) => point.label === label).length;
   const criticalCount = readiness.criticalGaps.length;
+  const highContradictions = threadAnalysis?.contradictions.filter((c) => c.severity === "high") ?? [];
 
   return (
     <div>
@@ -90,13 +96,15 @@ export function ReviewPage({
           <p className="eyebrow mt-6">Brief readiness</p>
           <p className="mt-2 text-h2">{readiness.status}</p>
           <p className="mt-1 text-small font-medium text-muted">
-            {criticalCount > 0
-              ? `${criticalCount} critical decision${criticalCount === 1 ? "" : "s"} unresolved`
-              : readiness.status === "Ready to quote"
-                ? "All critical decisions confirmed"
-                : `All critical decisions confirmed — score ${readiness.score}/100 (below ${
-                    readiness.status === "Needs Clarification" ? "85" : "65"
-                  }) due to ${risk.missing} missing and ${risk.unclear} unclear items`}
+            {highContradictions.length > 0
+              ? `${highContradictions.length} high-severity contradiction${highContradictions.length === 1 ? "" : "s"} to resolve`
+              : criticalCount > 0
+                ? `${criticalCount} critical decision${criticalCount === 1 ? "" : "s"} unresolved`
+                : readiness.status === "Ready to quote"
+                  ? "All critical decisions confirmed"
+                  : `All critical decisions confirmed — score ${readiness.score}/100 (below ${
+                      readiness.status === "Needs Clarification" ? "85" : "65"
+                    }) due to ${risk.missing} missing and ${risk.unclear} unclear items`}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Pill label="confirmed" count={countOf("confirmed")} />
@@ -141,15 +149,23 @@ export function ReviewPage({
               </div>
 
               {replySummary ? (
-                <div role="status" className="mt-3 border-l-2 border-ok bg-page px-3 py-2 text-small text-ink">
-                  <strong>
-                    Score {replySummary.before.score}/100 ({replySummary.before.status}) &rarr;{" "}
-                    {replySummary.after.score}/100 ({replySummary.after.status})
-                  </strong>
-                  {" · "}
-                  Risk {replySummary.before.risk} &rarr; {replySummary.after.risk}
-                  {" · "}
-                  +{replySummary.promotedIds.length + replySummary.addedIds.length} Confirmed from reply
+                <div role="status" className="mt-3 flex flex-wrap items-center justify-between gap-2 border-l-2 border-ok bg-page px-3 py-2 text-small text-ink">
+                  <span>
+                    <strong>
+                      Score {replySummary.before.score}/100 ({replySummary.before.status}) &rarr;{" "}
+                      {replySummary.after.score}/100 ({replySummary.after.status})
+                    </strong>
+                    {" · "}
+                    Risk {replySummary.before.risk} &rarr; {replySummary.after.risk}
+                    {" · "}
+                    +{replySummary.promotedIds.length + replySummary.addedIds.length} updated
+                    {replySummary.removedIds.length > 0 ? ` · -${replySummary.removedIds.length} excluded` : ""}
+                  </span>
+                  {canUndoReply && onUndoReply ? (
+                    <Button variant="quiet" onClick={onUndoReply}>
+                      Undo
+                    </Button>
+                  ) : null}
                 </div>
               ) : null}
 
@@ -158,15 +174,57 @@ export function ReviewPage({
                   <textarea
                     aria-label="Client reply"
                     className="field min-h-[110px] resize-y py-2 text-small"
-                    placeholder="Paste the client's WhatsApp or email reply here..."
+                    placeholder="Paste the client's next WhatsApp or email reply here..."
                     value={replyDraft}
-                    onChange={(event) => setReplyDraft(event.target.value)}
+                    onChange={(event) => {
+                      setReplyDraft(event.target.value);
+                      if (preview) setPreview(null);
+                    }}
                   />
+                  {preview ? (
+                    <div className="mt-3 border border-line bg-page p-3 text-small">
+                      <p className="font-medium text-ink">
+                        Preview: Score {preview.before.score}/100 &rarr; {preview.after.score}/100 ({preview.after.status})
+                        {" · "}
+                        +{preview.promotedIds.length + preview.addedIds.length} updated
+                        {preview.removedIds.length > 0 ? ` · -${preview.removedIds.length} excluded` : ""}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <PrimaryButton
+                          className="min-h-[36px] px-3 text-small"
+                          onClick={() => {
+                            onImportReply(replyDraft);
+                            setPreview(null);
+                            setReplyDraft("");
+                          }}
+                        >
+                          Accept &amp; Apply
+                        </PrimaryButton>
+                        <SecondaryButton
+                          className="min-h-[36px] px-3 text-small"
+                          onClick={() => setPreview(null)}
+                        >
+                          Discard
+                        </SecondaryButton>
+                      </div>
+                    </div>
+                  ) : null}
                   <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <SecondaryButton
+                      className="min-h-[40px] px-4 text-small"
+                      disabled={replyDraft.trim().length === 0}
+                      onClick={() => setPreview(importClientReply(points, replyDraft, originalText))}
+                    >
+                      Preview diff
+                    </SecondaryButton>
                     <PrimaryButton
                       className="min-h-[40px] px-4 text-small"
                       disabled={replyDraft.trim().length === 0}
-                      onClick={() => onImportReply(replyDraft)}
+                      onClick={() => {
+                        onImportReply(replyDraft);
+                        setPreview(null);
+                        setReplyDraft("");
+                      }}
                     >
                       Apply reply &rarr;
                     </PrimaryButton>
@@ -175,6 +233,7 @@ export function ReviewPage({
                       className="chip"
                       onClick={() => {
                         setReplyDraft(SAMPLE_REPLY);
+                        setPreview(null);
                         onImportReply(SAMPLE_REPLY);
                       }}
                     >
@@ -194,7 +253,7 @@ export function ReviewPage({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-h2">Thread Timeline &amp; Contradictions</h2>
               <span className="tag border-black text-ink">
-                {threadAnalysis.messages.length} messages &middot; {threadAnalysis.contradictions.length} conflict
+                {threadAnalysis.messages.length}{" "}messages &middot; {threadAnalysis.contradictions.length}{" "}conflict
                 {threadAnalysis.contradictions.length === 1 ? "" : "s"}
               </span>
             </div>

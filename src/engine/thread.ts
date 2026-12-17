@@ -1,5 +1,6 @@
 import type { ReviewPoint } from "../types";
 import { analyse, enforceCitations, sortPoints } from "./classify";
+import { extractNegatedFeatures } from "./extractors";
 import { calculateReadiness, scopeRisk, type ReadinessResult } from "./insights";
 
 export type SpeakerRole = "client" | "freelancer" | "unknown";
@@ -198,7 +199,43 @@ function mergeCumulativePoints(
 ): { merged: ReviewPoint[]; changes: ThreadDiff[]; contradictions: ThreadContradiction[] } {
   const changes: ThreadDiff[] = [];
   const contradictions: ThreadContradiction[] = [];
-  const next = previous.map((p) => ({ ...p }));
+  let next = previous.map((p) => ({ ...p }));
+
+  for (const neg of extractNegatedFeatures(message.text)) {
+    const existing = next.find(
+      (p) => p.category === "Features" && p.title.toLowerCase() === neg.title.toLowerCase(),
+    );
+    if (existing) {
+      next = next.filter((p) => p.id !== existing.id);
+      changes.push({
+        id: `diff-${turnIndex}-${changes.length}`,
+        turnIndex,
+        speaker: message.speaker,
+        timestamp: message.timestamp,
+        category: "Features",
+        kind: "removed",
+        before: existing.title,
+        beforeQuote: existing.quote,
+        afterQuote: neg.quote,
+        severity: "medium",
+        summary: `Removed ${existing.title} (${message.speaker})`,
+      });
+      if (existing.label === "confirmed" && existing.quote) {
+        contradictions.push({
+          id: `con-${turnIndex}-${contradictions.length}`,
+          category: "Features",
+          severity: "medium",
+          summary: `Feature "${existing.title}" was confirmed earlier, now excluded ("${neg.quote}")`,
+          firstTurnIndex: 0,
+          firstSpeaker: "Earlier message",
+          firstQuote: existing.quote,
+          secondTurnIndex: turnIndex,
+          secondSpeaker: message.speaker,
+          secondQuote: neg.quote,
+        });
+      }
+    }
+  }
 
   const turnNonMissing = turnPoints.filter((p) => p.label !== "missing" && p.quote);
 
@@ -321,6 +358,10 @@ function mergeCumulativePoints(
     }
 
     if (incoming.category === "Deadline" && prevQuote.toLowerCase() !== nextQuote.toLowerCase()) {
+      const isClarification =
+        prev.label === "unclear" &&
+        incoming.label === "confirmed" &&
+        /\b(quickly|soon|asap|fast|urgent)\b/i.test(prevQuote);
       changes.push({
         id: `diff-${turnIndex}-${changes.length}`,
         turnIndex,
@@ -332,21 +373,25 @@ function mergeCumulativePoints(
         after: nextQuote,
         beforeQuote: prevQuote,
         afterQuote: nextQuote,
-        severity: "high",
-        summary: `Deadline changed: "${prevQuote}" → "${nextQuote}"`,
+        severity: isClarification ? "low" : "high",
+        summary: isClarification
+          ? `Deadline clarified: "${prevQuote}" → "${nextQuote}"`
+          : `Deadline changed: "${prevQuote}" → "${nextQuote}"`,
       });
-      contradictions.push({
-        id: `con-${turnIndex}-${contradictions.length}`,
-        category: "Deadline",
-        severity: "high",
-        summary: `Deadline conflict: "${prevQuote}" vs "${nextQuote}"`,
-        firstTurnIndex: 0,
-        firstSpeaker: "Earlier message",
-        firstQuote: prevQuote,
-        secondTurnIndex: turnIndex,
-        secondSpeaker: message.speaker,
-        secondQuote: nextQuote,
-      });
+      if (!isClarification) {
+        contradictions.push({
+          id: `con-${turnIndex}-${contradictions.length}`,
+          category: "Deadline",
+          severity: "high",
+          summary: `Deadline conflict: "${prevQuote}" vs "${nextQuote}"`,
+          firstTurnIndex: 0,
+          firstSpeaker: "Earlier message",
+          firstQuote: prevQuote,
+          secondTurnIndex: turnIndex,
+          secondSpeaker: message.speaker,
+          secondQuote: nextQuote,
+        });
+      }
       next[existingIdx] = { ...incoming, id: prev.id };
       continue;
     }

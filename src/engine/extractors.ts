@@ -85,7 +85,6 @@ const PAGE_NAMES = [
   "events",
   "products",
   "news",
-  "location",
 ];
 
 const FEATURES: Array<{ re: RegExp; title: string }> = [
@@ -116,7 +115,8 @@ const DATE_PATTERNS: RegExp[] = [
   new RegExp(`\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:${MONTHS})\\b`, "i"),
   new RegExp(`\\b(?:${MONTHS})\\s+\\d{1,2}(?:st|nd|rd|th)?\\b`, "i"),
   /\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b/,
-  /\b(?:by|before|until)\s+(?:this\s+|next\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend|end of (?:the )?(?:week|month))\b/i,
+  /\b(?:(?:by|before|until|on|this|next)\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i,
+  /\b(?:by|before|until)\s+(?:this\s+|next\s+)?(?:weekend|end of (?:the )?(?:week|month))\b/i,
   /\b\d+\s+(?:days?|weeks?|months?)\s+(?:from now|from today)\b/i,
 ];
 
@@ -164,7 +164,8 @@ const REVISION_NUMBER =
   /\b(\d+|one|two|three|four|five|six)\s+(?:rounds? of\s+)?(?:revisions?|changes|edits)\b/i;
 const REVISION_MENTION = /\brevisions?\b/i;
 const HANDOVER = /\b(handover|hand over|source files|final files|design files|all files)\b/i;
-const APPROVAL = /\b(final approval|approved by|approval by|sign ?off|signoff)\b/i;
+const APPROVAL =
+  /\b(?:final\s+approval(?:\s+(?:by|from)\s+[^.;,\n]+)?|approved\s+by\s+[^.;,\n]+|approval\s+(?:by|from)\s+[^.;,\n]+|sign[\s-]?off(?:\s+(?:by|from)\s+[^.;,\n]+)?|[A-Z][a-z]+\s+will\s+approve|(?:i|we)(?:'ll|\s+will)\s+approve)\b/i;
 const COMPARISON = /\b(?:like|similar to|same as)\s+([A-Z][A-Za-z0-9&.'-]*)/g;
 const COMPARISON_STOP = new Set(["Home", "About", "This", "That", "A", "An", "The", "I", "We", "You"]);
 
@@ -231,6 +232,41 @@ function futureWishQuote(original: string, lower: string, span: Span): string | 
   return null;
 }
 
+const NEGATED_BEFORE =
+  /\b(?:no|not|without|skip|drop|remove|cancel|exclude|avoid|don'?t\s+(?:need|want|include)|do\s+not\s+(?:need|want|include)|leave\s+out|hold\s+off\s+on)\b[^.;,\n]{0,40}$/i;
+const NEGATED_AFTER =
+  /^\s*(?:is\s+|are\s+)?(?:not\s+needed|not\s+required|too\s+much\s+for\s+now|can\s+wait|dropped|skipped|removed|excluded)\b/i;
+
+function negatedQuoteFor(original: string, lower: string, span: Span): string | null {
+  const beforeStart = Math.max(0, span.index - 40);
+  const beforeSlice = lower.slice(beforeStart, span.index);
+  const beforeMatch = NEGATED_BEFORE.exec(beforeSlice);
+  if (beforeMatch) {
+    const start = beforeStart + beforeMatch.index;
+    return original.slice(start, span.index + span.length).trim();
+  }
+  const afterSlice = lower.slice(span.index + span.length, span.index + span.length + 40);
+  const afterMatch = NEGATED_AFTER.exec(afterSlice);
+  if (afterMatch) {
+    return original.slice(span.index, span.index + span.length + afterMatch[0].length).trim();
+  }
+  return null;
+}
+
+export function extractNegatedFeatures(original: string): Array<{ title: string; quote: string }> {
+  const lower = original.toLowerCase();
+  const negated: Array<{ title: string; quote: string }> = [];
+  for (const feature of FEATURES) {
+    const found = firstSpan(original, lower, [feature.re]);
+    if (!found) continue;
+    const negQuote = negatedQuoteFor(original, lower, found);
+    if (negQuote) {
+      negated.push({ title: feature.title, quote: negQuote });
+    }
+  }
+  return negated;
+}
+
 /** Deterministic extraction: every point carries a quote copied from the original, or nothing. */
 export function extractPoints(original: string): Extraction {
   const lower = original.toLowerCase();
@@ -247,6 +283,17 @@ export function extractPoints(original: string): Extraction {
     if (usedDeliverableSpans.some((seen) => spansOverlap(seen, spanRange))) continue;
     usedDeliverableSpans.push(spanRange);
 
+    const negQuote = negatedQuoteFor(original, lower, found);
+    if (negQuote) {
+      points.push({
+        category: "Scope",
+        title: `Excluded / deferred (${entry.title})`,
+        label: "unclear",
+        quote: negQuote,
+        reason: "Explicitly excluded or deferred by the client, not confirmed.",
+      });
+      continue;
+    }
     const wishQuote = futureWishQuote(original, lower, found);
     if (wishQuote) {
       points.push({
@@ -330,6 +377,17 @@ export function extractPoints(original: string): Extraction {
   for (const feature of FEATURES) {
     const found = firstSpan(original, featureText, [feature.re]);
     if (!found) continue;
+    const negQuote = negatedQuoteFor(original, lower, found);
+    if (negQuote) {
+      points.push({
+        category: "Scope",
+        title: `Excluded / deferred (${feature.title})`,
+        label: "unclear",
+        quote: negQuote,
+        reason: "Explicitly excluded or deferred by the client, not confirmed.",
+      });
+      continue;
+    }
     const wishQuote = futureWishQuote(original, lower, found);
     if (wishQuote) {
       points.push({

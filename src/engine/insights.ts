@@ -189,11 +189,14 @@ function escapeTerm(term: string): string {
   return term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export function detectRedFlags(originalText: string): RedFlag[] {
+export function detectRedFlags(originalText: string, points?: ReviewPoint[]): RedFlag[] {
   if (!originalText) return [];
+  const deadlineConfirmed = points?.some((p) => p.category === "Deadline" && p.label === "confirmed") ?? false;
+  const URGENCY_PHRASES = new Set(["quickly", "asap", "as soon as possible", "do it fast", "urgent"]);
   const lower = originalText.toLowerCase();
   const found: RedFlag[] = [];
   for (const rule of RED_FLAGS) {
+    if (deadlineConfirmed && URGENCY_PHRASES.has(rule.phrase)) continue;
     const rx = new RegExp(`(?<![a-z])${escapeTerm(rule.phrase)}(?![a-z])`, "i");
     const match = rx.exec(lower);
     if (!match) continue;
@@ -219,8 +222,27 @@ export function questionPriority(category: string): Priority {
   return "P2";
 }
 
-export function openQuestions(points: ReviewPoint[], lang: OutputLang = "en"): OpenQuestion[] {
-  return points
+export interface ContradictionInput {
+  category: string;
+  severity: "high" | "medium" | "low";
+  summary: string;
+  firstQuote: string;
+  secondQuote: string;
+}
+
+export function openQuestions(
+  points: ReviewPoint[],
+  lang: OutputLang = "en",
+  contradictions: ContradictionInput[] = [],
+): OpenQuestion[] {
+  const conflictQuestions: OpenQuestion[] = contradictions
+    .filter((c) => c.severity === "high")
+    .map((c) => ({
+      priority: "P0" as Priority,
+      question: `Resolve ${c.category} conflict: "${c.firstQuote}" vs "${c.secondQuote}" — which should we lock in?`,
+    }));
+
+  const pointQuestions = points
     .filter((point) => point.label === "unclear" || point.label === "missing")
     .sort((a, b) => {
       const byPriority = categoryPriority(a.category) - categoryPriority(b.category);
@@ -228,14 +250,20 @@ export function openQuestions(points: ReviewPoint[], lang: OutputLang = "en"): O
       return 0;
     })
     .map((point) => ({ priority: questionPriority(point.category), question: questionFor(point, lang) }));
+
+  return [...conflictQuestions, ...pointQuestions];
 }
 
 export const ASK_SUBJECT = "Quick questions before I share your quote";
 const ASK_MAX = 5;
 
-export function generateAskMessage(points: ReviewPoint[], lang: OutputLang = "en"): string {
+export function generateAskMessage(
+  points: ReviewPoint[],
+  lang: OutputLang = "en",
+  contradictions: ContradictionInput[] = [],
+): string {
   const t = BRIEF_I18N[lang];
-  const open = openQuestions(points, lang).slice(0, ASK_MAX);
+  const open = openQuestions(points, lang, contradictions).slice(0, ASK_MAX);
   if (open.length === 0) return t.noOpenQuestions;
   const lines = [t.whatsappGreeting];
   open.forEach((item, index) => {
@@ -246,9 +274,13 @@ export function generateAskMessage(points: ReviewPoint[], lang: OutputLang = "en
   return lines.join("\n");
 }
 
-export function generateAskEmail(points: ReviewPoint[], lang: OutputLang = "en"): string {
+export function generateAskEmail(
+  points: ReviewPoint[],
+  lang: OutputLang = "en",
+  contradictions: ContradictionInput[] = [],
+): string {
   const t = BRIEF_I18N[lang];
-  const open = openQuestions(points, lang).slice(0, ASK_MAX);
+  const open = openQuestions(points, lang, contradictions).slice(0, ASK_MAX);
   if (open.length === 0) return t.noOpenQuestions;
   const lines = [`Subject: ${t.emailSubject}`, "", t.emailSalutation, "", t.whatsappGreeting];
   open.forEach((item, index) => {

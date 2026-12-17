@@ -39,6 +39,7 @@ interface PointCardProps {
   replyText?: string;
   clauses: string[];
   startEditing?: boolean;
+  readOnly?: boolean;
   onChange: (next: ReviewPoint) => void;
   onDelete: () => void;
 }
@@ -57,6 +58,7 @@ export function PointCard({
   replyText = "",
   clauses,
   startEditing = false,
+  readOnly = false,
   onChange,
   onDelete,
 }: PointCardProps) {
@@ -122,7 +124,7 @@ export function PointCard({
 
   return (
     <li className="py-4">
-      {editing ? (
+      {editing && !readOnly ? (
         <div className="space-y-3">
           <div role="group" aria-label="Label" className="flex flex-wrap gap-1.5">
             {LABELS.map((label) => (
@@ -244,34 +246,36 @@ export function PointCard({
             </p>
           ) : null}
 
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <SecondaryButton className="min-h-[36px] px-3 text-small" onClick={openEditor}>
-              Edit
-            </SecondaryButton>
-            <div role="group" aria-label={`Relabel ${point.title}`} className="flex flex-wrap gap-2">
-              {LABELS.map((label) => (
-                <button
-                  key={label}
-                  type="button"
-                  aria-pressed={point.label === label}
-                  className={`min-h-[36px] px-2 text-small font-medium transition-colors ${
-                    point.label === label ? "chip chip-active" : "chip"
-                  }`}
-                  onClick={() => handleLabel(label)}
-                >
-                  Relabel {label}
-                </button>
-              ))}
+          {!readOnly ? (
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <SecondaryButton className="min-h-[36px] px-3 text-small" onClick={openEditor}>
+                Edit
+              </SecondaryButton>
+              <div role="group" aria-label={`Relabel ${point.title}`} className="flex flex-wrap gap-2">
+                {LABELS.map((label) => (
+                  <button
+                    key={label}
+                    type="button"
+                    aria-pressed={point.label === label}
+                    className={`min-h-[36px] px-2 text-small font-medium transition-colors ${
+                      point.label === label ? "chip chip-active" : "chip"
+                    }`}
+                    onClick={() => handleLabel(label)}
+                  >
+                    Relabel {label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="min-h-[36px] border-b border-badline px-0.5 text-small font-medium text-bad transition-colors hover:text-accent"
+                onClick={onDelete}
+              >
+                Delete
+              </button>
+              {point.userEdited ? <span className="text-small text-muted">edited</span> : null}
             </div>
-            <button
-              type="button"
-              className="min-h-[36px] border-b border-badline px-0.5 text-small font-medium text-bad transition-colors hover:text-accent"
-              onClick={onDelete}
-            >
-              Delete
-            </button>
-            {point.userEdited ? <span className="text-small text-muted">edited</span> : null}
-          </div>
+          ) : null}
         </div>
       )}
     </li>

@@ -56,6 +56,27 @@ export interface BriefDictionary {
   whatsappClosing: string;
   emailSubject: string;
   emailSalutation: string;
+  proposalTitle: string;
+  proposalVersionLabel: string;
+  dateLabel: string;
+  confirmedScopeHeading: string;
+  commercialTermsHeading: string;
+  revisionsLabel: string;
+  approvalLabel: string;
+  outOfScopeLockHeading: string;
+  outOfScopeLockClause: string;
+  nothingOutOfScope: string;
+  noConfirmedScopeYet: string;
+  readinessWhenQuoted: string;
+  signOffHeading: string;
+  signOffName: string;
+  signOffDate: string;
+  signOffApproved: string;
+  generatedWithBriefReady: string;
+  snapshotHeading: string;
+  proposalSummaryHeading: string;
+  trimmedQuotesNote: string;
+  snapshotFooterLine: string;
 }
 
 export const BRIEF_I18N: Record<OutputLang, BriefDictionary> = {
@@ -107,6 +128,30 @@ export const BRIEF_I18N: Record<OutputLang, BriefDictionary> = {
     whatsappClosing: "Thanks - once I have this, I can quote accurately and avoid surprises later.",
     emailSubject: "Quick questions before I share your quote",
     emailSalutation: "Hi,",
+    proposalTitle: "Proposal",
+    proposalVersionLabel: "Proposal",
+    dateLabel: "Date",
+    confirmedScopeHeading: "Confirmed Scope",
+    commercialTermsHeading: "Commercial Terms (Confirmed Only)",
+    revisionsLabel: "Revisions",
+    approvalLabel: "Approval",
+    outOfScopeLockHeading: "Out-of-Scope Lock",
+    outOfScopeLockClause:
+      "The following items are NOT included in this quote. They will be added only after they are confirmed in writing, and may change the price and timeline.",
+    nothingOutOfScope: "Nothing is currently out of scope — all checklist items are confirmed.",
+    noConfirmedScopeYet: "No confirmed scope yet.",
+    readinessWhenQuoted: "Readiness when quoted",
+    signOffHeading: "Client Sign-Off",
+    signOffName: "Name",
+    signOffDate: "Date",
+    signOffApproved: "Approved (Signature)",
+    generatedWithBriefReady: "Generated with BriefReady",
+    snapshotHeading: "Read-Only Brief Snapshot",
+    proposalSummaryHeading: "Proposal Summary",
+    trimmedQuotesNote:
+      "Long quotes in this link were trimmed for URL length. Request the Proposal PDF from the sender for full verbatim text.",
+    snapshotFooterLine:
+      "Read-only snapshot generated with BriefReady. This link contains the brief data itself — no account or server involved. If anything differs from the PDF, the PDF + version applies.",
   },
   hi: {
     langName: "हिन्दी",
@@ -156,6 +201,30 @@ export const BRIEF_I18N: Record<OutputLang, BriefDictionary> = {
     whatsappClosing: "धन्यवाद - यह जानकारी मिलने के बाद मैं सटीक कोटेशन दे पाऊँगा और बाद में कोई उलझन नहीं होगी।",
     emailSubject: "कोटेशन साझा करने से पहले कुछ त्वरित प्रश्न",
     emailSalutation: "नमस्ते,",
+    proposalTitle: "प्रस्ताव",
+    proposalVersionLabel: "प्रस्ताव",
+    dateLabel: "दिनांक",
+    confirmedScopeHeading: "पुष्ट कार्यक्षेत्र",
+    commercialTermsHeading: "व्यावसायिक शर्तें (केवल पुष्ट)",
+    revisionsLabel: "संशोधन",
+    approvalLabel: "स्वीकृति",
+    outOfScopeLockHeading: "स्कोप-लॉक (दायरे से बाहर)",
+    outOfScopeLockClause:
+      "निम्नलिखित बिंदु इस कोटेशन में शामिल नहीं हैं। इन्हें केवल लिखित पुष्टि के बाद ही जोड़ा जाएगा, और इससे कीमत व समय सीमा बदल सकती है।",
+    nothingOutOfScope: "फिलहाल कोई भी बिंदु दायरे से बाहर नहीं है — सभी बिंदु पुष्ट हैं।",
+    noConfirmedScopeYet: "अभी तक कोई पुष्ट कार्यक्षेत्र नहीं है।",
+    readinessWhenQuoted: "कोटेशन के समय तैयारी",
+    signOffHeading: "क्लाइंट स्वीकृति हस्ताक्षर",
+    signOffName: "नाम",
+    signOffDate: "दिनांक",
+    signOffApproved: "स्वीकृत (हस्ताक्षर)",
+    generatedWithBriefReady: "BriefReady द्वारा निर्मित",
+    snapshotHeading: "केवल-पठनीय ब्रीफ स्नैपशॉट",
+    proposalSummaryHeading: "प्रस्ताव सारांश",
+    trimmedQuotesNote:
+      "लिंक की लंबाई के लिए इस स्नैपशॉट में लंबे उद्धरण संक्षिप्त किए गए हैं। पूर्ण पाठ के लिए प्रेषक से प्रस्ताव PDF माँगें।",
+    snapshotFooterLine:
+      "BriefReady से बना केवल-पठनीय स्नैपशॉट। इस लिंक में स्वयं ब्रीफ डेटा है — कोई खाता या सर्वर शामिल नहीं। यदि PDF से कोई अंतर हो, तो PDF + संस्करण मान्य होगा।",
   },
   kn: {
     langName: "ಕನ್ನಡ",
@@ -205,6 +274,30 @@ export const BRIEF_I18N: Record<OutputLang, BriefDictionary> = {
     whatsappClosing: "ಧನ್ಯವಾದಗಳು - ಈ ಮಾಹಿತಿ ಸಿಕ್ಕ ನಂತರ ನಿಖರವಾದ ದರಪಟ್ಟಿ ನೀಡಲು ಸಾಧ್ಯವಾಗುತ್ತದೆ.",
     emailSubject: "ದರಪಟ್ಟಿ ಹಂಚಿಕೊಳ್ಳುವ ಮೊದಲು ಕೆಲವು ಪ್ರಶ್ನೆಗಳು",
     emailSalutation: "ನಮಸ್ಕಾರ,",
+    proposalTitle: "ಪ್ರಸ್ತಾವನೆ",
+    proposalVersionLabel: "ಪ್ರಸ್ತಾವನೆ",
+    dateLabel: "ದಿನಾಂಕ",
+    confirmedScopeHeading: "ದೃಢಪಟ್ಟ ವ್ಯಾಪ್ತಿ",
+    commercialTermsHeading: "ವಾಣಿಜ್ಯ ನಿಯಮಗಳು (ದೃಢಪಟ್ಟವು ಮಾತ್ರ)",
+    revisionsLabel: "ತಿದ್ದುಪಡಿಗಳು",
+    approvalLabel: "ಅನುಮೋದನೆ",
+    outOfScopeLockHeading: "ವ್ಯಾಪ್ತಿ-ಬಾಹಿರ ಲಾಕ್",
+    outOfScopeLockClause:
+      "ಕೆಳಗಿನ ಅಂಶಗಳು ಈ ದರಪಟ್ಟಿಯಲ್ಲಿ ಸೇರಿಲ್ಲ. ಅವುಗಳನ್ನು ಲಿಖಿತವಾಗಿ ದೃಢೀಕರಿಸಿದ ನಂತರ ಮಾತ್ರ ಸೇರಿಸಲಾಗುತ್ತದೆ, ಮತ್ತು ಇದರಿಂದ ಬೆಲೆ ಹಾಗೂ ಸಮಯಾವಧಿ ಬದಲಾಗಬಹುದು.",
+    nothingOutOfScope: "ಪ್ರಸ್ತುತ ಯಾವ ಅಂಶವೂ ವ್ಯಾಪ್ತಿಯಿಂದ ಹೊರಗಿಲ್ಲ — ಎಲ್ಲಾ ಅಂಶಗಳು ದೃಢಪಟ್ಟಿವೆ.",
+    noConfirmedScopeYet: "ಇನ್ನೂ ಯಾವುದೇ ದೃಢಪಟ್ಟ ವ್ಯಾಪ್ತಿ ಇಲ್ಲ.",
+    readinessWhenQuoted: "ದರಪಟ್ಟಿ ನೀಡುವಾಗಿನ ಸಿದ್ಧತೆ",
+    signOffHeading: "ಕ್ಲೈಂಟ್ ಅನುಮೋದನೆ ಸಹಿ",
+    signOffName: "ಹೆಸರು",
+    signOffDate: "ದಿನಾಂಕ",
+    signOffApproved: "ಅನುಮೋದಿಸಲಾಗಿದೆ (ಸಹಿ)",
+    generatedWithBriefReady: "BriefReady ಮೂಲಕ ರಚಿಸಲಾಗಿದೆ",
+    snapshotHeading: "ಓದಲು ಮಾತ್ರ ಬ್ರೀಫ್ ಸ್ನ್ಯಾಪ್‌ಶಾಟ್",
+    proposalSummaryHeading: "ಪ್ರಸ್ತಾವನೆ ಸಾರಾಂಶ",
+    trimmedQuotesNote:
+      "ಲಿಂಕ್ ಉದ್ದಕ್ಕಾಗಿ ಈ ಸ್ನ್ಯಾಪ್‌ಶಾಟ್‌ನಲ್ಲಿ ದೀರ್ಘ ಉಲ್ಲೇಖಗಳನ್ನು ಸಂಕ್ಷಿಪ್ತಗೊಳಿಸಲಾಗಿದೆ. ಪೂರ್ಣ ಪಠ್ಯಕ್ಕಾಗಿ ಕಳುಹಿಸಿದವರಿಂದ ಪ್ರಸ್ತಾವನೆ PDF ಕೇಳಿ.",
+    snapshotFooterLine:
+      "BriefReady ನಿಂದ ರಚಿಸಲಾದ ಓದಲು-ಮಾತ್ರ ಸ್ನ್ಯಾಪ್‌ಶಾಟ್. ಈ ಲಿಂಕ್ ಬ್ರೀಫ್ ಡೇಟಾವನ್ನು ಸ್ವತಃ ಒಳಗೊಂಡಿದೆ — ಯಾವುದೇ ಖಾತೆ ಅಥವಾ ಸರ್ವರ್ ಇಲ್ಲ. PDF ಗಿಂತ ಭಿನ್ನವಾಗಿದ್ದರೆ, PDF + ಆವೃತ್ತಿ ಅನ್ವಯವಾಗುತ್ತದೆ.",
   },
 };
 

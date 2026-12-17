@@ -1,5 +1,8 @@
+import { useState } from "react";
 import type { ReviewPoint } from "../types";
 import type { ChecklistGroup } from "../engine/generate";
+import type { FreelancerProfile } from "../engine/proposal";
+import { SNAPSHOT_MAX_URL_LENGTH } from "../engine/snapshot";
 import { formatThreadDiff, type ThreadAnalysis } from "../engine/thread";
 import { BRIEF_I18N, OUTPUT_LANGUAGES, translatePointTitle, type OutputLang } from "../i18n/brief";
 import { Card, PageHeader } from "../ui/Card";
@@ -21,6 +24,11 @@ interface BriefPageProps {
   lang?: OutputLang;
   onChangeLang?: (lang: OutputLang) => void;
   onDownloadPdf: () => void;
+  proposalVersion?: number;
+  profile?: FreelancerProfile | null;
+  onSaveProfile?: (profile: FreelancerProfile | null) => void;
+  onGenerateProposalPdf?: () => void;
+  onBuildSnapshotLink?: (trimQuotes?: boolean) => Promise<string>;
   onBack: () => void;
   onContinue: () => void;
 }
@@ -49,11 +57,46 @@ export function BriefPage({
   lang = "en",
   onChangeLang,
   onDownloadPdf,
+  proposalVersion = 0,
+  profile = null,
+  onSaveProfile,
+  onGenerateProposalPdf,
+  onBuildSnapshotLink,
   onBack,
   onContinue,
 }: BriefPageProps) {
   const deliverables = checklist[0];
   const t = BRIEF_I18N[lang];
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [nameDraft, setNameDraft] = useState(profile?.name ?? "");
+  const [taglineDraft, setTaglineDraft] = useState(profile?.tagline ?? "");
+  const [contactDraft, setContactDraft] = useState(profile?.contact ?? "");
+  const [longUrlWarning, setLongUrlWarning] = useState<string | null>(null);
+  const [waError, setWaError] = useState<string | null>(null);
+
+  const handleCopySnapshot = async (trimQuotes = false, forceCopy = false) => {
+    if (!onBuildSnapshotLink) return;
+    const url = await onBuildSnapshotLink(trimQuotes);
+    if (!forceCopy && !trimQuotes && url.length > SNAPSHOT_MAX_URL_LENGTH) {
+      setLongUrlWarning(url);
+      return;
+    }
+    setLongUrlWarning(null);
+    onCopy(url, "snapshot");
+  };
+
+  const handleShareSnapshotWhatsApp = async () => {
+    if (!onBuildSnapshotLink) return;
+    setWaError(null);
+    const url = await onBuildSnapshotLink(false);
+    if (url.length > SNAPSHOT_MAX_URL_LENGTH) {
+      setLongUrlWarning(url);
+      setWaError("Link exceeds 8000 characters — use the shorter trimmed link or send the Proposal PDF instead.");
+      return;
+    }
+    const text = `Hi! Here is the read-only project brief snapshot from BriefReady:\n${url}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+  };
 
   return (
     <div>
@@ -80,6 +123,11 @@ export function BriefPage({
               </div>
             ) : null}
             <SecondaryButton onClick={onDownloadPdf}>{t.downloadPdf}</SecondaryButton>
+            {onGenerateProposalPdf ? (
+              <PrimaryButton className="min-h-[40px] px-4 text-small" onClick={onGenerateProposalPdf}>
+                Generate Proposal PDF{proposalVersion > 0 ? ` (v${proposalVersion})` : ""}
+              </PrimaryButton>
+            ) : null}
           </div>
         }
       />
@@ -175,6 +223,134 @@ export function BriefPage({
         ) : null}
       </div>
       <p className="mt-4 text-small text-muted">{t.formulaText}</p>
+
+      {onBuildSnapshotLink || onSaveProfile ? (
+        <div className="mt-8 grid grid-cols-12 gap-6">
+          {onBuildSnapshotLink ? (
+            <section className="col-span-12 border border-line bg-surface p-5 md:col-span-7">
+              <p className="eyebrow">Zero-backend shareable link</p>
+              <h2 className="mt-1 text-h2">Shareable Snapshot Link</h2>
+              <p className="mt-1 text-small text-muted">
+                Encodes the read-only brief, proposal summary, and open questions into a{" "}
+                <code>#s=</code> URL hash. No server, account, or database required.
+              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <SecondaryButton onClick={() => void handleCopySnapshot(false, false)}>
+                  <CopyIcon />
+                  {copied === "snapshot" ? "Link copied" : "Copy Snapshot Link"}
+                </SecondaryButton>
+                <SecondaryButton onClick={() => void handleShareSnapshotWhatsApp()}>
+                  Share on WhatsApp
+                </SecondaryButton>
+              </div>
+              <p className="mt-2 text-small text-muted">
+                WhatsApp share sends the link as text only (wa.me cannot attach PDFs).
+              </p>
+              {waError ? (
+                <p role="alert" className="mt-2 text-small text-bad">
+                  {waError}
+                </p>
+              ) : null}
+              {longUrlWarning ? (
+                <div role="alert" className="mt-3 border-l-2 border-warnline bg-warnbg p-3 text-small text-ink">
+                  <p className="font-medium">
+                    This brief is long ({longUrlWarning.length} chars) &mdash; the link may not open reliably. Send
+                    the Proposal PDF instead, or copy a shorter link with trimmed quotes.
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <SecondaryButton
+                      className="min-h-[36px] px-3 text-small"
+                      onClick={() => {
+                        onCopy(longUrlWarning, "snapshot");
+                        setLongUrlWarning(null);
+                      }}
+                    >
+                      Copy anyway
+                    </SecondaryButton>
+                    <PrimaryButton
+                      className="min-h-[36px] px-3 text-small"
+                      onClick={() => void handleCopySnapshot(true, true)}
+                    >
+                      Copy shorter link (trim quotes)
+                    </PrimaryButton>
+                  </div>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+
+          {onSaveProfile ? (
+            <section className="col-span-12 border border-line bg-surface p-5 md:col-span-5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="eyebrow">Proposal header (optional)</p>
+                  <p className="mt-1 text-body font-medium text-ink">
+                    {profile?.name ? profile.name : "No studio header saved"}
+                  </p>
+                </div>
+                <SecondaryButton className="min-h-[36px] px-3 text-small" onClick={() => setProfileOpen((o) => !o)}>
+                  {profileOpen ? "Close" : profile?.name ? "Edit" : "Add header"}
+                </SecondaryButton>
+              </div>
+              {profileOpen ? (
+                <div className="mt-4 space-y-3">
+                  <input
+                    type="text"
+                    className="field py-2 text-small"
+                    placeholder="Freelancer or studio name (e.g. Axovent Studio)"
+                    aria-label="Freelancer or studio name"
+                    value={nameDraft}
+                    onChange={(e) => setNameDraft(e.target.value)}
+                  />
+                  <input
+                    type="text"
+                    className="field py-2 text-small"
+                    placeholder="Tagline (optional)"
+                    aria-label="Studio tagline"
+                    value={taglineDraft}
+                    onChange={(e) => setTaglineDraft(e.target.value)}
+                  />
+                  <input
+                    type="text"
+                    className="field py-2 text-small"
+                    placeholder="Contact phone / email (optional)"
+                    aria-label="Studio contact"
+                    value={contactDraft}
+                    onChange={(e) => setContactDraft(e.target.value)}
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <PrimaryButton
+                      className="min-h-[36px] px-3 text-small"
+                      onClick={() => {
+                        onSaveProfile({
+                          name: nameDraft,
+                          tagline: taglineDraft,
+                          contact: contactDraft,
+                        });
+                        setProfileOpen(false);
+                      }}
+                    >
+                      Save header
+                    </PrimaryButton>
+                    <SecondaryButton
+                      className="min-h-[36px] px-3 text-small"
+                      onClick={() => {
+                        setNameDraft("");
+                        setTaglineDraft("");
+                        setContactDraft("");
+                        onSaveProfile(null);
+                        setProfileOpen(false);
+                      }}
+                    >
+                      Clear
+                    </SecondaryButton>
+                  </div>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+        </div>
+      ) : null}
       {threadAnalysis?.isThread ? (
         <section className="mt-8 border border-line bg-surface p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">

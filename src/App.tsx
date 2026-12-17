@@ -2,7 +2,17 @@ import { useEffect, useMemo, useState } from "react";
 import type { ReviewPoint } from "./types";
 import { analyse, createPoint } from "./engine/classify";
 import { importClientReply, type ReplyImportResult } from "./engine/reply";
+import { buildProposalData, PROFILE_STORAGE_KEY, type FreelancerProfile } from "./engine/proposal";
+import {
+  buildSnapshotPayload,
+  buildSnapshotUrl,
+  decodeSnapshot,
+  encodeSnapshot,
+  extractSnapshotToken,
+  type SnapshotPayload,
+} from "./engine/snapshot";
 import { analyseThread, isMultiTurnThread, type ThreadAnalysis } from "./engine/thread";
+import { SnapshotPage } from "./pages/SnapshotPage";
 import {
   formatChecklistGroups,
   generateBrief,
@@ -73,13 +83,36 @@ function persistHistory(entries: HistoryEntry[]) {
   }
 }
 
+function loadProfile(): FreelancerProfile | null {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed === "object" && parsed !== null && typeof (parsed as FreelancerProfile).name === "string") {
+      return parsed as FreelancerProfile;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export default function App() {
+  const [snapshotToken, setSnapshotToken] = useState<string | null>(() =>
+    typeof window !== "undefined" ? extractSnapshotToken(window.location.hash) : null,
+  );
+  const [snapshotPayload, setSnapshotPayload] = useState<SnapshotPayload | null>(null);
+  const [snapshotError, setSnapshotError] = useState<string | null>(null);
+  const [snapshotLoading, setSnapshotLoading] = useState<boolean>(snapshotToken !== null);
   const [theme, toggleTheme] = useTheme();
   const [page, setPage] = useState<Page>("new");
   const [rawText, setRawText] = useState("");
   const [analysis, setAnalysis] = useState<{ originalText: string } | null>(null);
   const [points, setPoints] = useState<ReviewPoint[]>([]);
   const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory());
+  const [profile, setProfile] = useState<FreelancerProfile | null>(() => loadProfile());
+  const [proposalVersion, setProposalVersion] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
   const [briefDraft, setBriefDraft] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -100,8 +133,43 @@ export default function App() {
   const [threadAnalysis, setThreadAnalysis] = useState<ThreadAnalysis | null>(null);
 
   useEffect(() => {
-    persistHistory(history);
-  }, [history]);
+    if (snapshotToken === null) {
+      persistHistory(history);
+    }
+  }, [history, snapshotToken]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      setSnapshotToken(extractSnapshotToken(window.location.hash));
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  useEffect(() => {
+    if (snapshotToken === null) {
+      setSnapshotPayload(null);
+      setSnapshotError(null);
+      setSnapshotLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setSnapshotLoading(true);
+    void decodeSnapshot(snapshotToken).then((res) => {
+      if (cancelled) return;
+      if (res.ok) {
+        setSnapshotPayload(res.payload);
+        setSnapshotError(null);
+      } else {
+        setSnapshotPayload(null);
+        setSnapshotError(res.error);
+      }
+      setSnapshotLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [snapshotToken]);
 
   const originalText = analysis?.originalText ?? "";
   const hasAnalysis = analysis !== null;
@@ -174,6 +242,7 @@ export default function App() {
     setCopyFailed(null);
     setReplyText("");
     setReplySummary(null);
+    setProposalVersion(0);
     const now = new Date().toISOString();
     const entryId = `${Date.now()}`;
     setSavedAt(now);
@@ -195,11 +264,18 @@ export default function App() {
     nextPoints: ReviewPoint[],
     nextBriefDraft: string | null,
     nextReplyText = replyText,
+    nextProposalVersion = proposalVersion,
   ) => {
     setHistory((current) => {
       const next = current.map((entry) =>
         entry.id === activeHistoryId || entry.request === originalText
-          ? { ...entry, points: nextPoints, briefDraft: nextBriefDraft, replyText: nextReplyText }
+          ? {
+              ...entry,
+              points: nextPoints,
+              briefDraft: nextBriefDraft,
+              replyText: nextReplyText,
+              proposalVersion: nextProposalVersion,
+            }
           : entry,
       );
       persistHistory(next);
@@ -219,6 +295,7 @@ export default function App() {
     setReplySummary(null);
     setReplyUndo(null);
     setThreadAnalysis(null);
+    setProposalVersion(0);
     setActiveHistoryId(null);
     setOutputLang("en");
     setPage("new");
@@ -330,6 +407,7 @@ export default function App() {
     setReplyText(entry.replyText ?? "");
     setReplySummary(null);
     setReplyUndo(null);
+    setProposalVersion(entry.proposalVersion ?? 0);
     setThreadAnalysis(isMultiTurnThread(entry.request) ? analyseThread(entry.request) : null);
     setPage("review");
     window.scrollTo({ top: 0 });
@@ -356,6 +434,69 @@ export default function App() {
     const { exportBriefPdf } = await import("./engine/exportPdf");
     await exportBriefPdf(pdfData);
   };
+
+  const handleSaveProfile = (next: FreelancerProfile | null) => {
+    const cleaned =
+      next && (next.name.trim() || next.tagline?.trim() || next.contact?.trim())
+        ? { name: next.name.trim(), tagline: next.tagline?.trim() || undefined, contact: next.contact?.trim() || undefined }
+        : null;
+    setProfile(cleaned);
+    if (typeof localStorage !== "undefined") {
+      try {
+        if (cleaned) localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(cleaned));
+        else localStorage.removeItem(PROFILE_STORAGE_KEY);
+      } catch {
+        // Ignore storage failure
+      }
+    }
+  };
+
+  const handleGenerateProposalPdf = async () => {
+    const nextVersion = proposalVersion + 1;
+    const proposalData = buildProposalData(points, profile, outputLang, nextVersion);
+    setProposalVersion(nextVersion);
+    syncActiveHistory(points, briefDraft, replyText, nextVersion);
+    const { exportProposalPdf } = await import("./engine/exportProposalPdf");
+    await exportProposalPdf(proposalData);
+  };
+
+  const handleBuildSnapshotLink = async (trimQuotes = false): Promise<string> => {
+    const proposalData = proposalVersion > 0 ? buildProposalData(points, profile, outputLang, proposalVersion) : null;
+    const summary = proposalData
+      ? {
+          version: proposalData.version,
+          budgetText: proposalData.budget?.amountText,
+          deadlineText: proposalData.deadline?.dateText,
+        }
+      : undefined;
+    const payload = buildSnapshotPayload(points, outputLang, summary, {
+      trimQuotes,
+      contradictions,
+    });
+    const token = await encodeSnapshot(payload);
+    const origin = typeof window !== "undefined" ? window.location.origin : "https://briefready-ochre.vercel.app";
+    return buildSnapshotUrl(origin, token);
+  };
+
+  const exitSnapshotMode = () => {
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+    setSnapshotToken(null);
+    setSnapshotPayload(null);
+    setSnapshotError(null);
+  };
+
+  if (snapshotToken !== null) {
+    if (snapshotLoading) {
+      return (
+        <div className="page min-h-dvh flex items-center justify-center px-4 text-body text-muted">
+          Loading snapshot...
+        </div>
+      );
+    }
+    return <SnapshotPage payload={snapshotPayload} error={snapshotError} onExitToApp={exitSnapshotMode} />;
+  }
 
   return (
     <div className="page min-h-dvh flex flex-col">
@@ -499,6 +640,11 @@ export default function App() {
                 lang={outputLang}
                 onChangeLang={setOutputLang}
                 onDownloadPdf={() => void handleDownloadPdf()}
+                proposalVersion={proposalVersion}
+                profile={profile}
+                onSaveProfile={handleSaveProfile}
+                onGenerateProposalPdf={() => void handleGenerateProposalPdf()}
+                onBuildSnapshotLink={handleBuildSnapshotLink}
                 onBack={() => go("review")}
                 onContinue={() => go("ask")}
               />

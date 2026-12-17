@@ -298,6 +298,7 @@ export interface HistoryEntry {
   replyText?: string;
   points: ReviewPoint[];
   briefDraft?: string | null;
+  proposalVersion?: number;
 }
 
 export const HISTORY_KEY = "briefready_history";

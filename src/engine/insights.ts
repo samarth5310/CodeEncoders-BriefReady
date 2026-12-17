@@ -263,6 +263,7 @@ export interface HistoryEntry {
   id: string;
   savedAt: string;
   request: string;
+  replyText?: string;
   points: ReviewPoint[];
   briefDraft?: string | null;
 }

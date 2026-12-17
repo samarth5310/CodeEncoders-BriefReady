@@ -15,13 +15,19 @@ export function nextPointId(): string {
  * Any non-missing point whose quote is empty or not an exact substring of the
  * original request is downgraded to Missing and its quote is deleted.
  */
-export function enforceCitations(points: ReviewPoint[], originalText: string): ReviewPoint[] {
+export function enforceCitations(
+  points: ReviewPoint[],
+  originalText: string,
+  replyText = "",
+): ReviewPoint[] {
   return points.map((point) => {
     if (point.label === "missing") {
       return point.quote ? { ...point, quote: undefined } : point;
     }
-    if (!point.quote || !originalText.includes(point.quote)) {
-      return { ...point, label: "missing" as Label, quote: undefined };
+    const sourceText = point.quoteSource === "reply" ? replyText : originalText;
+    const valid = Boolean(point.quote && (sourceText.includes(point.quote) || originalText.includes(point.quote) || replyText.includes(point.quote)));
+    if (!valid) {
+      return { ...point, label: "missing" as Label, quote: undefined, quoteSource: undefined };
     }
     return point;
   });
@@ -96,12 +102,15 @@ export function quoteProblem(
   label: Label,
   quote: string | undefined,
   originalText: string,
+  replyText = "",
 ): string | null {
   if (label === "missing") return null;
   if (!quote || quote.trim() === "") {
     return label === "confirmed" ? QUOTE_REQUIRED_CONFIRMED : QUOTE_REQUIRED_UNCLEAR;
   }
-  if (!originalText.includes(quote)) return QUOTE_NOT_FOUND;
+  if (!originalText.includes(quote) && !(replyText && replyText.includes(quote))) {
+    return QUOTE_NOT_FOUND;
+  }
   return null;
 }
 
@@ -109,11 +118,12 @@ export function relabelPoint(
   point: ReviewPoint,
   label: Label,
   originalText: string,
+  replyText = "",
 ): { point: ReviewPoint; error?: string } {
-  const error = quoteProblem(label, point.quote, originalText);
+  const error = quoteProblem(label, point.quote, originalText, replyText);
   if (error) return { point, error };
   if (label === "missing") {
-    return { point: { ...point, label, quote: undefined, userEdited: true } };
+    return { point: { ...point, label, quote: undefined, quoteSource: undefined, userEdited: true } };
   }
   return { point: { ...point, label, userEdited: true } };
 }

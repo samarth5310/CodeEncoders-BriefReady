@@ -13,6 +13,7 @@ interface AskClientPageProps {
   pdfData?: PdfReportData;
   lang?: OutputLang;
   onChangeLang?: (lang: OutputLang) => void;
+  onImportReply?: (reply: string) => void;
   copied: string | null;
   copyFailed: string | null;
   onCopy: (value: string, key: string) => void;
@@ -106,6 +107,7 @@ export function AskClientPage({
   pdfData,
   lang = "en",
   onChangeLang,
+  onImportReply,
   copied,
   copyFailed,
   onCopy,
@@ -115,6 +117,7 @@ export function AskClientPage({
   const [phoneInput, setPhoneInput] = useState("");
   const [touched, setTouched] = useState(false);
   const [pdfNotice, setPdfNotice] = useState<string | null>(null);
+  const [replyDraft, setReplyDraft] = useState("");
   const t = BRIEF_I18N[lang];
   const top = questions.slice(0, 5);
 
@@ -292,6 +295,31 @@ export function AskClientPage({
         <p role="alert" className="mt-2 text-small text-bad">
           Copy failed - select the message above and press Ctrl+C (or Cmd+C).
         </p>
+      ) : null}
+
+      {onImportReply ? (
+        <section className="mt-8 border border-line bg-surface p-4">
+          <p className="eyebrow">Got a reply?</p>
+          <p className="mt-1 text-body font-medium text-ink">
+            Paste the client&apos;s answer to update open points and recalculate the Score
+          </p>
+          <textarea
+            aria-label="Client reply on Ask Client"
+            className="field mt-3 min-h-[100px] resize-y py-2 text-small"
+            placeholder="Paste the client's WhatsApp or email reply..."
+            value={replyDraft}
+            onChange={(event) => setReplyDraft(event.target.value)}
+          />
+          <div className="mt-3">
+            <PrimaryButton
+              className="min-h-[40px] px-4 text-small"
+              disabled={replyDraft.trim().length === 0}
+              onClick={() => onImportReply(replyDraft)}
+            >
+              Import reply &amp; review Score &rarr;
+            </PrimaryButton>
+          </div>
+        </section>
       ) : null}
 
       <PageActions

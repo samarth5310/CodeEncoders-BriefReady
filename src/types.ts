@@ -6,6 +6,7 @@ export interface ReviewPoint {
   title: string;
   label: Label;
   quote?: string;
+  quoteSource?: "request" | "reply";
   reason?: string;
   userEdited?: boolean;
 }

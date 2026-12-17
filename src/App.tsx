@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReviewPoint } from "./types";
 import { analyse, createPoint } from "./engine/classify";
+import { importClientReply, type ReplyImportResult } from "./engine/reply";
 import {
   formatChecklistGroups,
   generateBrief,
@@ -88,6 +89,8 @@ export default function App() {
   const [activeHistoryId, setActiveHistoryId] = useState<string | null>(null);
   const [outputLang, setOutputLang] = useState<OutputLang>("en");
   const [showWhatsNew, setShowWhatsNew] = useState(false);
+  const [replyText, setReplyText] = useState("");
+  const [replySummary, setReplySummary] = useState<ReplyImportResult | null>(null);
 
   useEffect(() => {
     persistHistory(history);
@@ -95,7 +98,11 @@ export default function App() {
 
   const originalText = analysis?.originalText ?? "";
   const hasAnalysis = analysis !== null;
-  const clauses = useMemo(() => splitClauses(originalText), [originalText]);
+  const clauses = useMemo(() => {
+    const reqClauses = splitClauses(originalText);
+    const repClauses = splitClauses(replyText);
+    return Array.from(new Set([...reqClauses, ...repClauses]));
+  }, [originalText, replyText]);
   const generatedBrief = useMemo(() => generateBrief(points, outputLang), [points, outputLang]);
   const checklistGroups = useMemo(() => generateChecklistGroups(points, outputLang), [points, outputLang]);
   const filteredChecklistGroups = useMemo(
@@ -145,6 +152,8 @@ export default function App() {
     setIncluded({});
     setBriefDraft(null);
     setCopyFailed(null);
+    setReplyText("");
+    setReplySummary(null);
     const now = new Date().toISOString();
     const entryId = `${Date.now()}`;
     setSavedAt(now);
@@ -162,11 +171,15 @@ export default function App() {
     window.scrollTo({ top: 0 });
   };
 
-  const syncActiveHistory = (nextPoints: ReviewPoint[], nextBriefDraft: string | null) => {
+  const syncActiveHistory = (
+    nextPoints: ReviewPoint[],
+    nextBriefDraft: string | null,
+    nextReplyText = replyText,
+  ) => {
     setHistory((current) => {
       const next = current.map((entry) =>
         entry.id === activeHistoryId || entry.request === originalText
-          ? { ...entry, points: nextPoints, briefDraft: nextBriefDraft }
+          ? { ...entry, points: nextPoints, briefDraft: nextBriefDraft, replyText: nextReplyText }
           : entry,
       );
       persistHistory(next);
@@ -182,10 +195,23 @@ export default function App() {
     setJustAddedId(null);
     setIncluded({});
     setBriefDraft(null);
+    setReplyText("");
+    setReplySummary(null);
     setActiveHistoryId(null);
     setOutputLang("en");
     setPage("new");
     window.scrollTo({ top: 0 });
+  };
+
+  const handleImportReply = (reply: string, goToReview = false) => {
+    const result = importClientReply(points, reply, originalText);
+    setPoints(result.points);
+    setReplyText(reply);
+    setReplySummary(result);
+    setBriefDraft(null);
+    setJustAddedId(null);
+    syncActiveHistory(result.points, null, reply);
+    if (goToReview) go("review");
   };
 
   const handleUpdate = (next: ReviewPoint) => {
@@ -263,6 +289,8 @@ export default function App() {
     setJustAddedId(null);
     setIncluded({});
     setBriefDraft(entry.briefDraft ?? null);
+    setReplyText(entry.replyText ?? "");
+    setReplySummary(null);
     setPage("review");
     window.scrollTo({ top: 0 });
   };
@@ -400,6 +428,9 @@ export default function App() {
                 clauses={clauses}
                 flags={flags}
                 justAddedId={justAddedId}
+                replyText={replyText}
+                replySummary={replySummary}
+                onImportReply={(reply) => handleImportReply(reply, false)}
                 onUpdate={handleUpdate}
                 onDelete={handleDelete}
                 onAdd={handleAdd}
@@ -440,6 +471,7 @@ export default function App() {
                 copied={copied}
                 copyFailed={copyFailed}
                 onCopy={(value, key) => void handleCopy(value, key)}
+                onImportReply={(reply) => handleImportReply(reply, true)}
                 onBack={() => go("brief")}
                 onStartNew={startNew}
               />

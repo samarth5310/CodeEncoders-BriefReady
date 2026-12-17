@@ -1,5 +1,7 @@
+import { useState } from "react";
 import type { ReviewPoint } from "../types";
 import { calculateReadiness, READINESS_FORMULA_TEXT, scopeRisk, type RedFlag } from "../engine/insights";
+import type { ReplyImportResult } from "../engine/reply";
 import { EmptyState, PageHeader, Pill } from "../ui/Card";
 import { Button, PrimaryButton, SecondaryButton } from "../ui/Button";
 import { PageActions } from "../ui/Stepper";
@@ -8,10 +10,13 @@ import { RiskBadge, ScoreRing } from "../ui/ScoreRing";
 
 interface ReviewPageProps {
   originalText: string;
+  replyText?: string;
+  replySummary?: ReplyImportResult | null;
   points: ReviewPoint[];
   clauses: string[];
   flags: RedFlag[];
   justAddedId: string | null;
+  onImportReply?: (reply: string) => void;
   onUpdate: (next: ReviewPoint) => void;
   onDelete: (id: string) => void;
   onAdd: () => void;
@@ -19,6 +24,9 @@ interface ReviewPageProps {
   onBack: () => void;
   onContinue: () => void;
 }
+
+const SAMPLE_REPLY =
+  "5 pages (Home, About, Menu, Gallery, Contact), online ordering and contact form, I'll provide text and photos, live by 25 January, budget 50000, 2 rounds of revisions, domain and hosting included, final approval by me.";
 
 const GROUPS = [
   { label: "confirmed" as const, heading: "Confirmed", empty: "None yet." },
@@ -28,10 +36,13 @@ const GROUPS = [
 
 export function ReviewPage({
   originalText,
+  replyText = "",
+  replySummary = null,
   points,
   clauses,
   flags,
   justAddedId,
+  onImportReply,
   onUpdate,
   onDelete,
   onAdd,
@@ -39,6 +50,8 @@ export function ReviewPage({
   onBack,
   onContinue,
 }: ReviewPageProps) {
+  const [replyOpen, setReplyOpen] = useState(Boolean(replyText));
+  const [replyDraft, setReplyDraft] = useState(replyText);
   if (points.length === 0) {
     return (
       <div>
@@ -111,6 +124,64 @@ export function ReviewPage({
               </ul>
             </div>
           ) : null}
+
+          {onImportReply ? (
+            <div className="mt-8 border border-line bg-surface p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="eyebrow">Close the loop</p>
+                  <p className="mt-1 text-body font-medium text-ink">Paste client&apos;s reply to update open points</p>
+                </div>
+                <Button variant="quiet" onClick={() => setReplyOpen((open) => !open)}>
+                  {replyOpen ? "Hide reply box" : "Import client reply"}
+                </Button>
+              </div>
+
+              {replySummary ? (
+                <div role="status" className="mt-3 border-l-2 border-ok bg-page px-3 py-2 text-small text-ink">
+                  <strong>
+                    Score {replySummary.before.score}/100 ({replySummary.before.status}) &rarr;{" "}
+                    {replySummary.after.score}/100 ({replySummary.after.status})
+                  </strong>
+                  {" · "}
+                  Risk {replySummary.before.risk} &rarr; {replySummary.after.risk}
+                  {" · "}
+                  +{replySummary.promotedIds.length + replySummary.addedIds.length} Confirmed from reply
+                </div>
+              ) : null}
+
+              {replyOpen ? (
+                <div className="mt-4">
+                  <textarea
+                    aria-label="Client reply"
+                    className="field min-h-[110px] resize-y py-2 text-small"
+                    placeholder="Paste the client's WhatsApp or email reply here..."
+                    value={replyDraft}
+                    onChange={(event) => setReplyDraft(event.target.value)}
+                  />
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <PrimaryButton
+                      className="min-h-[40px] px-4 text-small"
+                      disabled={replyDraft.trim().length === 0}
+                      onClick={() => onImportReply(replyDraft)}
+                    >
+                      Apply reply &rarr;
+                    </PrimaryButton>
+                    <button
+                      type="button"
+                      className="chip"
+                      onClick={() => {
+                        setReplyDraft(SAMPLE_REPLY);
+                        onImportReply(SAMPLE_REPLY);
+                      }}
+                    >
+                      Try sample client reply
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -132,6 +203,7 @@ export function ReviewPage({
                       key={point.id}
                       point={point}
                       originalText={originalText}
+                      replyText={replyText}
                       clauses={clauses}
                       startEditing={point.id === justAddedId}
                       onChange={onUpdate}

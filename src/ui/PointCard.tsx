@@ -36,6 +36,7 @@ function clarification(point: ReviewPoint): string | null {
 interface PointCardProps {
   point: ReviewPoint;
   originalText: string;
+  replyText?: string;
   clauses: string[];
   startEditing?: boolean;
   onChange: (next: ReviewPoint) => void;
@@ -50,7 +51,15 @@ interface Draft {
   label: Label;
 }
 
-export function PointCard({ point, originalText, clauses, startEditing = false, onChange, onDelete }: PointCardProps) {
+export function PointCard({
+  point,
+  originalText,
+  replyText = "",
+  clauses,
+  startEditing = false,
+  onChange,
+  onDelete,
+}: PointCardProps) {
   const [editing, setEditing] = useState(startEditing);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>({
@@ -74,7 +83,7 @@ export function PointCard({ point, originalText, clauses, startEditing = false, 
 
   const handleLabel = (label: Label) => {
     if (label === point.label) return;
-    const result = relabelPoint(point, label, originalText);
+    const result = relabelPoint(point, label, originalText, replyText);
     if (result.error) {
       setError(result.error);
       openEditor();
@@ -91,7 +100,7 @@ export function PointCard({ point, originalText, clauses, startEditing = false, 
       return;
     }
     const quote = draft.quote.trim();
-    const problem = quoteProblem(draft.label, quote || undefined, originalText);
+    const problem = quoteProblem(draft.label, quote || undefined, originalText, replyText);
     if (problem) {
       setError(problem);
       return;
@@ -222,6 +231,7 @@ export function PointCard({ point, originalText, clauses, startEditing = false, 
             </div>
             <div className="flex flex-wrap gap-1.5">
               <Pill label={point.label} />
+              {point.quoteSource === "reply" ? <span className="tag border-ok text-ok">from reply</span> : null}
               {hint ? <span className="tag border-warnline text-warn">{hint}</span> : null}
             </div>
           </div>

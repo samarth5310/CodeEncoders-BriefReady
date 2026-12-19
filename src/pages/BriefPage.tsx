@@ -138,7 +138,37 @@ export function BriefPage({
     }
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === "string") setLogoDraft(reader.result);
+      if (typeof reader.result !== "string") return;
+      const rawUrl = reader.result;
+      // Downscale uploaded logo for crisp, compact embedding in both Proposal PDF and Snapshot links
+      if (typeof Image === "undefined" || typeof document === "undefined") {
+        setLogoDraft(rawUrl);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 96;
+          const scale = Math.min(1, maxDim / Math.max(img.width || maxDim, img.height || maxDim));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, w, h);
+            const compact = canvas.toDataURL("image/webp", 0.8);
+            setLogoDraft(compact.length < rawUrl.length ? compact : rawUrl);
+            return;
+          }
+        } catch {
+          // Fall back to original data URL
+        }
+        setLogoDraft(rawUrl);
+      };
+      img.onerror = () => setLogoDraft(rawUrl);
+      img.src = rawUrl;
     };
     reader.readAsDataURL(file);
   };
@@ -305,7 +335,7 @@ export function BriefPage({
                   <div className="flex items-center justify-between text-small text-muted">
                     <label htmlFor="snapshot-url-field">{t.snapshotUrlLabel}</label>
                     <span className="tabular-nums">
-                      {snapshotUrl.length} {t.charsLabel}
+                      {`${snapshotUrl.length} ${t.charsLabel}`}
                     </span>
                   </div>
                   <input

@@ -126,13 +126,19 @@ describe("Round 3 Acceptance Tests (1-5)", () => {
     const { points } = analyse(DEMO_REQUESTS[2]);
     const payload = buildSnapshotPayload(points, "kn", {
       version: 1,
-      studio: { name: "Axovent Studio", tagline: "Scope First", contact: "+91 98765 43210" },
+      studio: {
+        name: "Axovent Studio",
+        tagline: "Scope First",
+        contact: "+91 98765 43210",
+        logoDataUrl: "data:image/png;base64,iVBORw0KGgo=",
+      },
     });
     const token = await encodeSnapshot(payload);
     const ok = await decodeSnapshot(`#s=${token}`);
     expect(ok.ok).toBe(true);
     if (ok.ok) {
       expect(ok.payload.proposalSummary?.studio?.name).toBe("Axovent Studio");
+      expect(ok.payload.proposalSummary?.studio?.logoDataUrl).toBe("data:image/png;base64,iVBORw0KGgo=");
     }
 
     const mid = Math.floor(token.length / 2);

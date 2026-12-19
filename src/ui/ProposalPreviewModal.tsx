@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import {
   BRIEF_I18N,
   translateCategory,
@@ -16,6 +17,14 @@ interface ProposalPreviewModalProps {
 }
 
 export function ProposalPreviewModal({ data, onClose, onDownloadPdf }: ProposalPreviewModalProps) {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   const lang = data.language;
   const t = BRIEF_I18N[lang];
   const dateText = new Date(data.generatedAt).toLocaleDateString("en-GB", {

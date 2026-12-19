@@ -100,6 +100,12 @@ export function SnapshotPage({ payload, error, onExitToApp }: SnapshotPageProps)
         </div>
       </header>
 
+      <div className="border-b border-line bg-surface">
+        <div className="mx-auto max-w-5xl px-4 py-2 text-small text-muted sm:px-6">
+          Read-only snapshot &middot; Decoded locally in your browser &middot; Nothing stored on any server
+        </div>
+      </div>
+
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
         {payload.proposalSummary?.studio &&
         (payload.proposalSummary.studio.name ||

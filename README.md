@@ -12,11 +12,19 @@ prioritised questions to send back.
 The one rule the whole build obeys: **no quote, no Confirmed.** If the client did not say it, it is labelled
 Unclear or Missing and shown as "To be confirmed" - never presented as a fact.
 
-## Live Demo & Round 2 Status
+## Live Demo & Round 3 Status
 
-- **Live URL:** https://briefready-ochre.vercel.app/ (static Vite build, zero login required)
+- **Live URL:** https://briefready-ochre.vercel.app/ (static Vite PWA, zero login required, installable offline)
 - **Repository:** https://github.com/samarth5310/CodeEncoders-BriefReady.git
-- **Round 2 Status:** CodeEncoders India 2026 — Core workflow implemented end-to-end with deterministic TypeScript rules, zero backend, zero login, and zero paid APIs.
+- **Round 3 Status:** CodeEncoders India 2026 — Full intake-to-proposal lifecycle implemented with deterministic TypeScript engines, zero backend, zero login, and zero paid APIs.
+
+### Round 3 Major Improvements
+
+1. **Close the Loop — Import Client Answers** (`src/engine/reply.ts`): Paste a client's reply on **Review** or **Ask Client** to match open `Unclear`/`Missing` items, preview a merged diff with per-update accept/reject checkboxes, apply exact quotes (`from reply`), merge multiple replies without wiping earlier ones, handle negations/withdrawals (`"no"`, `"drop"`, `"too much for now"`), undo the last reply, and update the Readiness Score live.
+2. **Thread + Contradiction Engine** (`src/engine/thread.ts`): Paste a full multi-message WhatsApp thread to build versioned snapshots (`v1..vN`), track scope changes and withdrawals (removing dropped pages/features and dependent items like `Online payment` when `Online ordering` is withdrawn), chain contradictions per category with speakers & timestamps, cap status/risk at `Needs Clarification` / `Medium` while HIGH contradictions remain, and emit deduped `P0` questions in **Ask Client**.
+3. **Quote-Ready Scope-Locked Proposal PDF + Zero-Backend Shareable Snapshot Link** (`src/engine/proposal.ts`, `src/engine/exportProposalPdf.tsx`, `src/engine/snapshot.ts`, `src/pages/SnapshotPage.tsx`, `src/ui/ProposalPreviewModal.tsx`):
+   - **Scope-Locked Proposal PDF & Preview Modal:** Confirmed-only scope & commercial terms, explicit bordered **Out-of-Scope Lock** clause listing every `Unclear`/`Missing` item, optional freelancer/studio header with logo upload (`<= 200 KB`, stored in `briefready_profile`), content-signature versioning (`v1, v2...` — EN/HI/KN of the same proposal share the same version), Client Sign-Off block (`Name / Date / Approved`), and full EN/HI/KN rendering.
+   - **Zero-Backend Snapshot Link (`#s=...`):** Compresses read-only brief, readiness, studio header, out-of-scope lock, and open questions into the URL hash via native `CompressionStream('gzip')` (with plain UTF-8 fallback, zero extra deps), shows the selectable URL + char count + `"Copied ✓"` + real `wa.me` anchor + `> 1800` char warning, and opens read-only in any browser (including incognito) with EN/HI/KN switch without touching local history.
 
 ## Team Axovent
 
@@ -28,12 +36,13 @@ Unclear or Missing and shown as "To be confirmed" - never presented as a fact.
 - **Paste + Analyse** (`NewBriefPage.tsx`): Paste up to 5000 characters, use 4 sample prompt chips, or launch 3 one-click Demo requests (`DEMO_REQUESTS`).
 - **Deterministic Extraction & Future-Scope Guard** (`src/engine/`): Separates points into **Confirmed** (with exact substring quote), **Unclear** (vague terms, comparisons like `"like WhatsApp"`, relative dates like `"by tomorrow"`, future wishes like `"mobile app later"`), and **Missing** (checklist decisions). Also normalises budgets to `₹50,000` and extracts `Location`, `Technical` (`domain and hosting`), and `Content` (`photos of my cakes`).
 - **Citation Validator** (`enforceCitations()`): Downgrades any non-Missing point without an exact substring quote to Missing.
-- **Interactive Review** (`ReviewPage.tsx`, `PointCard.tsx`): Edit, relabel (with quote validation and clause picker), delete, or add points; live **Weighted Evidence-Based Readiness Score** (0–100 with Critical-gap overrides), **Scope Creep Risk** (`Low` / `Medium` / `High`), critical-decision counter, and **Red Flag Detector**.
-- **Brief, Checklist & Out-of-Scope Lock** (`BriefPage.tsx`): Editable brief, deliverables checklist, and `"Not Included Until Confirmed"` list covering both Missing and Unclear points, plus Copy Brief / Copy All.
-- **Ask Client & WhatsApp (`wa.me`)** (`AskClientPage.tsx`): Top 5 P0/P1/P2 prioritised questions formatted for WhatsApp and Email with one-click copy, `+91` Indian mobile validation, direct `wa.me` send link, and honest **Share Brief PDF** (Web Share API on mobile, download + attach steps on desktop).
-- **Multi-Language Output (`en` / `hi` / `kn`)** (`src/i18n/brief.ts`): Switch PDF and WhatsApp/Email output between **English**, **हिन्दी**, and **ಕನ್ನಡ** using a curated deterministic dictionary while keeping original client quotes untouched.
-- **Branded PDF Export** (`src/engine/exportPdf.tsx`, `PrintReport.tsx`): One-click `@react-pdf/renderer` download (`BriefReady-Brief-YYYY-MM-DD.pdf`) supporting **English**, **हिन्दी**, and **ಕನ್ನಡ** with bundled Noto Sans Devanagari & Kannada fonts (`PrintReport.tsx` kept as `@media print` fallback).
-- **Local History & Theme** (`HistoryPage.tsx`, `ThemeToggle.tsx`): Last 5 briefs saved in browser `localStorage` (including edits), plus light/dark mode.
+- **Interactive Review & Inline Quote Highlighting** (`ReviewPage.tsx`, `PointCard.tsx`): Highlights exact quoted spans right inside the original message (Confirmed green, Unclear amber, Red flag red; click to jump to the card). Edit, relabel (with quote validation and clause picker), delete, or add points; live **Weighted Evidence-Based Readiness Score** (0–100 with Critical-gap and HIGH-contradiction overrides), **Scope Creep Risk** (`Low` / `Medium` / `High`), and **Red Flag Detector**.
+- **Brief, Checklist & Out-of-Scope Lock** (`BriefPage.tsx`, `ProposalPreviewModal.tsx`): Editable brief, `INCLUDED` checklist covering all Confirmed items, `"Not Included Until Confirmed"` list covering both Missing and Unclear points, Scope-Locked Proposal preview & PDF, and shareable `#s=` Snapshot link.
+- **Ask Client & WhatsApp (`wa.me`)** (`AskClientPage.tsx`): Top 5 P0/P1/P2 prioritised questions (including deduped conflict questions from multi-turn threads) formatted for WhatsApp and Email with `+91` Indian mobile validation, direct `wa.me` send link, and honest **Share Brief PDF** flow.
+- **Multi-Language Output (`en` / `hi` / `kn`)** (`src/i18n/brief.ts`): Switch Brief, Proposal PDF, Proposal Preview, Snapshot view, and WhatsApp/Email output between **English**, **हिन्दी**, and **ಕನ್ನಡ** using a curated deterministic dictionary while keeping original client quotes, names, `₹` amounts, and dates verbatim.
+- **Branded PDF Exports** (`src/engine/exportPdf.tsx`, `src/engine/exportProposalPdf.tsx`, `PrintReport.tsx`): Lazy-loaded `@react-pdf/renderer` A4 PDFs with bundled Noto Sans Devanagari & Kannada fonts and embedded logo mark.
+- **PWA Offline Support & JSON Workspace Backup** (`public/manifest.webmanifest`, `public/sw.js`, `src/engine/backup.ts`, `HistoryPage.tsx`): Installable as a standalone app on Android/iOS/desktop with offline asset caching, plus one-click `.json` Export / Import backup for `briefready_history` + `briefready_profile`.
+- **Core UX Polish** (`Toast.tsx`, `ThemeToggle.tsx`, `NewBriefPage.tsx`): Unified bottom-right toast notifications, `Ctrl+Enter` to analyse, `Esc` to close modals, client-side privacy trust strip on snapshots, and light/dark mode.
 
 ## Run
 
@@ -81,29 +90,37 @@ Everything is deterministic TypeScript under `src/engine`. There is no model cal
 ```text
 public/
   favicon.ico  favicon.svg  logo-mark.png  logo-full.png
+  manifest.webmanifest     PWA install manifest
+  sw.js                    offline-ready service worker (network-first nav, cache-first assets)
   fonts/                   NotoSansDevanagari & NotoSansKannada (Regular/Bold TTF)
 src/
-  main.tsx  App.tsx        state-driven pages, masthead, What's new panel, footer
-  types.ts                 Label, ReviewPoint, Analysis
+  main.tsx  App.tsx        state-driven pages, #s= snapshot routing, masthead, What's new panel, footer, SW registration
+  types.ts                 Label, ReviewPoint, Analysis (with quoteSource)
   i18n/
-    brief.ts               curated en / hi / kn dictionary, reasons, and questions
+    brief.ts               curated en / hi / kn dictionary, reasons, questions, proposal & snapshot strings
   engine/
     normalize.ts           clause splitting, quote lookup, span masking
-    extractors.ts          deliverables, pages, features, future wishes, dates, budgets, location, domain/hosting
+    extractors.ts          deliverables, pages, features, negations, future wishes, dates, budgets, approver, location, domain/hosting
     vagueTerms.ts          vague-term dictionary + scanner
     checklist.ts           standard decisions and P0/P1/P2 priority order
     classify.ts            analyse(), enforceCitations(), relabel guard
     generate.ts            generateBrief / generateChecklistGroups / generateQuestions
-    insights.ts            calculateReadiness(), scopeRisk(), detectRedFlags(), WhatsApp/Email ask-back
-    exportPdf.tsx          @react-pdf/renderer branded A4 PDF generator (lazy-loaded)
-    __tests__/             analyse.test.ts (43 tests), insights.test.ts (31 tests)
+    insights.ts            calculateReadiness(), scopeRisk(), detectRedFlags(), WhatsApp/Email ask-back, contradiction P0 questions
+    reply.ts               importClientReply(), applySelectedReplyUpdates() (Close the Loop)
+    thread.ts              parseThread(), analyseThread(), contradiction chaining & withdrawals
+    proposal.ts            buildProposalData(), proposalContentSignature(), PROFILE_STORAGE_KEY
+    snapshot.ts            buildSnapshotPayload(), encodeSnapshot(), decodeSnapshot() (gzip + plain fallback)
+    backup.ts              buildWorkspaceBackup(), parseWorkspaceBackup() (.json export/import)
+    exportPdf.tsx          @react-pdf/renderer branded Brief PDF (lazy-loaded)
+    exportProposalPdf.tsx  @react-pdf/renderer Scope-Locked Proposal PDF (lazy-loaded)
+    __tests__/             analyse, insights, reply, thread, proposalSnapshot, acceptanceRound3, backup tests
   components/
     PrintReport.tsx        print-only fallback report
     __tests__/             render.test.ts (22 tests)
   pages/
-    NewBriefPage.tsx  ReviewPage.tsx  BriefPage.tsx  AskClientPage.tsx  HistoryPage.tsx
+    NewBriefPage.tsx  ReviewPage.tsx  BriefPage.tsx  AskClientPage.tsx  HistoryPage.tsx  SnapshotPage.tsx
   ui/
-    BrandLogo.tsx  Button.tsx  Card.tsx  PointCard.tsx  ScoreRing.tsx  Stepper.tsx  ThemeToggle.tsx
+    BrandLogo.tsx  Button.tsx  Card.tsx  PointCard.tsx  ProposalPreviewModal.tsx  ScoreRing.tsx  Stepper.tsx  ThemeToggle.tsx  Toast.tsx
   data/samples.ts          5 test samples, 4 prompt chips, and 3 one-click demo requests
 ```
 
@@ -158,7 +175,7 @@ type `h1` 60/700, `h2` 24/700, `body` 16/400, `small` 14/400, `lead` 20/400; zer
 | 4 | "Post daily on Instagram for my shop, good quality reels etc." | good quality and etc. Unclear; duration, filming, approval, topics Missing |
 | 5 | "Build an app like WhatsApp but simple, ASAP" | no feature Confirmed from "like WhatsApp"; simple and ASAP Unclear; features, platform and deadline asked |
 
-The Vitest suite (**96/96 passing tests** across `analyse.test.ts`, `insights.test.ts`, and `render.test.ts`) asserts these outcomes, checks that every Confirmed and Unclear quote is an exact substring of its input, checks that no unquoted fact can reach the brief, and verifies weighted readiness scores and `en`/`hi`/`kn` PDF generation.
+The Vitest suite (**124/124 passing tests** across 8 test files) asserts these outcomes, checks that every Confirmed and Unclear quote is an exact substring of its input, verifies Close-the-Loop preview/merge/negation, Thread withdrawals & contradiction chains, Proposal scope lock, Snapshot gzip/plain round-trips & large-payload safety, JSON backup export/import, weighted readiness scores (`17 / 26 / 45`), and `en`/`hi`/`kn` PDF generation.
 
 ## Deploy
 
@@ -171,5 +188,5 @@ Static site, no server code, no environment variables.
 ## Out of scope (deliberately)
 
 No backend, database, login, API key or paid API. No CRM, invoicing, payments, messaging, price/quote
-generation or contracts. Everything runs in the browser; only the last 5 briefs (`briefready_history`)
-and theme preference (`briefready_theme`) are stored in `localStorage`.
+generation or contracts. Everything runs in the browser; only the last 5 briefs (`briefready_history`),
+theme preference (`briefready_theme`), and optional studio header (`briefready_profile`) are stored in `localStorage`.

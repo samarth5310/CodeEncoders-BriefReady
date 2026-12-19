@@ -17,9 +17,18 @@ interface NewBriefPageProps {
 const DEMO_LABELS = ["Run Demo 1: Vague website", "Run Demo 2: Bakery logo", "Run Demo 3: Bagalkot app"];
 
 const SAMPLE_THREAD_DEMO = [
-  "12/10/2026, 10:15 am - Client: Build an app for food delivery in Bagalkot with login, budget 50000, need it by tomorrow",
-  "12/10/2026, 11:02 am - Me: Please confirm the exact launch date and whether online payment is needed.",
-  "12/10/2026, 2:40 pm - Client: Actually budget is 30000 only, deliver by 15 March, and add payment and order tracking too.",
+  "12/12/2026, 9:00 am - Client: Hi, I need a website for Ramesh Bakery in Bagalkot.",
+  "12/12/2026, 9:05 am - Me: Great! Which pages and features do you need?",
+  "12/12/2026, 9:10 am - Client: Home, Menu, About, Contact, Blog pages.",
+  "12/12/2026, 9:15 am - Client: Budget is 50000 and live by 15 March.",
+  "12/12/2026, 9:20 am - Me: Got it, I will note that down.",
+  "13/12/2026, 11:00 am - Priya: Add online ordering and online payment via UPI.",
+  "13/12/2026, 11:05 am - Priya: Can we launch tomorrow instead?",
+  "13/12/2026, 11:15 am - Me: Online ordering with UPI is possible, let's confirm scope and date.",
+  "14/12/2026, 2:00 pm - Client: Online ordering is too much for now, only WhatsApp order button.",
+  "14/12/2026, 2:10 pm - Client: Budget is 30000 only.",
+  "15/12/2026, 4:00 pm - Client: Also drop the Blog page.",
+  "15/12/2026, 4:05 pm - Client: Deliver by this Friday.",
 ].join("\n");
 
 const STEPS = [
@@ -67,14 +76,21 @@ export function NewBriefPage({ text, error, onChange, onClear, onAnalyse, onRunD
               value={text}
               maxLength={5000}
               onChange={(event) => onChange(event.target.value)}
+              onKeyDown={(event) => {
+                if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && text.trim().length > 0) {
+                  event.preventDefault();
+                  onAnalyse();
+                }
+              }}
               aria-describedby="request-hint"
             />
             <p id="request-hint" className="mt-2 text-small text-muted">
-              The whole message, or a full WhatsApp chat thread. Every quote comes from this text.
+              The whole message, or a full WhatsApp chat thread. Every quote comes from this text. Press{" "}
+              <kbd className="border border-line px-1 py-0.5 text-xs">Ctrl+Enter</kbd> to analyse.
             </p>
             {isThread ? (
               <p className="mt-2 border-l-2 border-okline bg-okbg px-3 py-1.5 text-small text-ok">
-                Multi-turn thread detected ({threadMessages.length}{" "}messages) &mdash; timeline diff &amp; contradiction check enabled.
+                {`Multi-turn thread detected (${threadMessages.length} messages) — timeline diff & contradiction check enabled.`}
               </p>
             ) : null}
 

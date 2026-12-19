@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReviewPoint } from "./types";
+import { buildWorkspaceBackup, parseWorkspaceBackup } from "./engine/backup";
 import { analyse, createPoint } from "./engine/classify";
 import { importClientReply, type ReplyImportResult } from "./engine/reply";
 import {
@@ -45,6 +46,7 @@ import { BriefPage } from "./pages/BriefPage";
 import { AskClientPage } from "./pages/AskClientPage";
 import { Stepper, type Page } from "./ui/Stepper";
 import { ThemeToggle, useTheme } from "./ui/ThemeToggle";
+import { Toast } from "./ui/Toast";
 import { BrandLogo, BrandMark } from "./ui/BrandLogo";
 
 const NAV: Array<{ page: Page; label: string }> = [
@@ -125,6 +127,7 @@ export default function App() {
   const [briefDraft, setBriefDraft] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [copyFailed, setCopyFailed] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
   const [included, setIncluded] = useState<Record<string, boolean>>({});
   const [savedAt, setSavedAt] = useState(new Date().toISOString());
@@ -347,6 +350,7 @@ export default function App() {
     setReplySummary(null);
     setReplyUndo(null);
     syncActiveHistory(replyUndo.points, replyUndo.briefDraft, replyUndo.replyText);
+    showToast("Last reply undone");
   };
 
   const handleUpdate = (next: ReviewPoint) => {
@@ -376,10 +380,24 @@ export default function App() {
     syncActiveHistory(points, value);
   };
 
+  const showToast = (message: string) => {
+    setToast(message);
+    window.setTimeout(() => setToast((current) => (current === message ? null : current)), 2600);
+  };
+
   const handleCopy = async (value: string, key: string) => {
+    const labelMap: Record<string, string> = {
+      brief: "Brief copied to clipboard",
+      all: "All content copied to clipboard",
+      snapshot: "Snapshot link copied",
+      diff: "Thread diff copied",
+      whatsapp: "WhatsApp message copied",
+      email: "Email message copied",
+    };
     const markCopied = () => {
       setCopied(key);
       setCopyFailed(null);
+      showToast(labelMap[key] ?? "Copied to clipboard");
       window.setTimeout(() => setCopied((current) => (current === key ? null : current)), 2000);
     };
 
@@ -498,6 +516,34 @@ export default function App() {
     syncActiveHistory(points, briefDraft, replyText, nextVersion);
     const { exportProposalPdf } = await import("./engine/exportProposalPdf");
     await exportProposalPdf(proposalData);
+    showToast(`Proposal PDF v${nextVersion} downloaded`);
+  };
+
+  const handleExportBackup = () => {
+    const backup = buildWorkspaceBackup(history, profile);
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const stamp = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `briefready-backup-${stamp}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast("Workspace backup exported (.json)");
+  };
+
+  const handleImportBackup = (rawJson: string): { ok: true; count: number } | { ok: false; error: string } => {
+    const parsed = parseWorkspaceBackup(rawJson);
+    if (!parsed.ok) return parsed;
+    setHistory(parsed.backup.history);
+    persistHistory(parsed.backup.history);
+    if (parsed.backup.profile) {
+      handleSaveProfile(parsed.backup.profile);
+    }
+    showToast(`Imported ${parsed.backup.history.length} brief(s) from backup`);
+    return { ok: true, count: parsed.backup.history.length };
   };
 
   const handleBuildSnapshotLink = async (trimQuotes = false): Promise<string> => {
@@ -539,14 +585,13 @@ export default function App() {
       return buildSnapshotUrl(origin, token);
     };
 
-    // Embed uploaded logo directly in snapshot link only when it can realistically fit in a shareable URL
+    // Always embed uploaded logo inside the snapshot header so clients see branding on SnapshotPage too.
+    // (When trimmed quotes are requested for a shorter link, omit the logo to keep the URL compact.)
     if (!trimQuotes && profile?.logoDataUrl && studioBase) {
-      if (profile.logoDataUrl.length <= 1400) {
-        const withLogo = await buildWithStudio({ ...studioBase, logoDataUrl: profile.logoDataUrl });
-        if (withLogo.length <= 1800) {
-          return withLogo;
-        }
-      }
+      return buildWithStudio({ ...studioBase, logoDataUrl: profile.logoDataUrl });
+    }
+
+    if (trimQuotes && profile?.logoDataUrl && studioBase) {
       return buildWithStudio({ ...studioBase, logoOmittedForLength: true });
     }
 
@@ -751,6 +796,8 @@ export default function App() {
                 onDelete={(id) => setHistory((current) => current.filter((entry) => entry.id !== id))}
                 onClearHistory={() => setHistory([])}
                 onNewBrief={startNew}
+                onExportBackup={handleExportBackup}
+                onImportBackup={handleImportBackup}
               />
             ) : null}
           </div>
@@ -763,7 +810,7 @@ export default function App() {
             </p>
             {hasAnalysis ? (
               <p className="col-span-12 text-small tabular-nums text-muted md:col-span-4 md:text-right">
-                Score {score}/100 &middot; {readiness.status} &middot; Risk {risk.level}
+                {`Score ${score}/100 · ${readiness.status} · Risk ${risk.level}`}
               </p>
             ) : null}
           </div>
@@ -794,6 +841,7 @@ export default function App() {
           questions={questions}
         />
       ) : null}
+      <Toast message={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }

@@ -14,3 +14,16 @@ createRoot(root).render(
     <App />
   </StrictMode>,
 );
+
+if (
+  typeof window !== "undefined" &&
+  window.location.protocol === "https:" &&
+  typeof navigator !== "undefined" &&
+  "serviceWorker" in navigator
+) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      // Offline caching is a progressive enhancement — ignore registration failures.
+    });
+  });
+}

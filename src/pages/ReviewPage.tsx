@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useState } from "react";
 import type { ReviewPoint } from "../types";
 import { calculateReadiness, READINESS_FORMULA_TEXT, scopeRisk, type RedFlag } from "../engine/insights";
@@ -41,6 +42,82 @@ const GROUPS = [
   { label: "unclear" as const, heading: "Unclear", empty: "None yet." },
   { label: "missing" as const, heading: "Missing", empty: "None yet." },
 ];
+
+function renderHighlightedRequest(
+  originalText: string,
+  points: ReviewPoint[],
+  flags: RedFlag[],
+  onJump: (pointId: string) => void,
+): ReactNode {
+  if (!originalText) return null;
+  type Span = { start: number; end: number; kind: "confirmed" | "unclear" | "flag"; pointId?: string; title: string };
+  const raw: Span[] = [];
+
+  for (const p of points) {
+    if (p.label === "missing" || !p.quote || p.quoteSource === "reply") continue;
+    const idx = originalText.indexOf(p.quote);
+    if (idx >= 0) {
+      raw.push({
+        start: idx,
+        end: idx + p.quote.length,
+        kind: p.label,
+        pointId: p.id,
+        title: `${p.label === "confirmed" ? "Confirmed" : "Unclear"}: ${p.title}`,
+      });
+    }
+  }
+  for (const f of flags) {
+    const idx = originalText.indexOf(f.quote);
+    if (idx >= 0) {
+      raw.push({
+        start: idx,
+        end: idx + f.quote.length,
+        kind: "flag",
+        title: `Red flag: ${f.rule.why}`,
+      });
+    }
+  }
+
+  if (raw.length === 0) return originalText;
+  const priority = { flag: 0, confirmed: 1, unclear: 2 };
+  raw.sort((a, b) => a.start - b.start || priority[a.kind] - priority[b.kind] || b.end - a.end);
+
+  const chosen: Span[] = [];
+  let cursor = 0;
+  for (const span of raw) {
+    if (span.start < cursor) continue;
+    chosen.push(span);
+    cursor = span.end;
+  }
+
+  const out: ReactNode[] = [];
+  let pos = 0;
+  for (const span of chosen) {
+    if (span.start > pos) out.push(originalText.slice(pos, span.start));
+    const slice = originalText.slice(span.start, span.end);
+    const cls =
+      span.kind === "confirmed"
+        ? "bg-okbg text-ok border-b border-okline cursor-pointer px-0.5"
+        : span.kind === "unclear"
+          ? "bg-warnbg text-warn border-b border-warnline cursor-pointer px-0.5"
+          : "bg-badbg text-bad border-b border-badline px-0.5";
+    out.push(
+      <mark
+        key={`${span.start}-${span.end}`}
+        title={span.title}
+        className={cls}
+        onClick={() => {
+          if (span.pointId) onJump(span.pointId);
+        }}
+      >
+        {slice}
+      </mark>,
+    );
+    pos = span.end;
+  }
+  if (pos < originalText.length) out.push(originalText.slice(pos));
+  return out;
+}
 
 export function ReviewPage({
   originalText,
@@ -123,7 +200,24 @@ export function ReviewPage({
 
         <div className="col-span-12 md:col-span-8">
           <p className="eyebrow">Original request</p>
-          <p className="mt-2 break-words border-l-2 border-ink pl-4 text-body text-ink">&ldquo;{originalText}&rdquo;</p>
+          <p className="mt-2 break-words border-l-2 border-ink pl-4 text-body leading-relaxed text-ink">
+            &ldquo;
+            {renderHighlightedRequest(originalText, points, flags, (id) => {
+              document.getElementById(`point-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+            })}
+            &rdquo;
+          </p>
+          <p className="mt-2 flex flex-wrap gap-3 text-small text-muted">
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-2.5 w-2.5 border border-okline bg-okbg" /> Confirmed quote (click to jump)
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-2.5 w-2.5 border border-warnline bg-warnbg" /> Unclear
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-2.5 w-2.5 border border-badline bg-badbg" /> Red flag
+            </span>
+          </p>
 
           {flags.length > 0 ? (
             <div className="mt-8">
@@ -305,8 +399,9 @@ export function ReviewPage({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-h2">Thread Timeline &amp; Contradictions</h2>
               <span className="tag border-black text-ink">
-                {threadAnalysis.messages.length}{" "}messages &middot; {threadAnalysis.contradictions.length}{" "}conflict
-                {threadAnalysis.contradictions.length === 1 ? "" : "s"}
+                {`${threadAnalysis.messages.length} messages · ${threadAnalysis.contradictions.length} conflict${
+                  threadAnalysis.contradictions.length === 1 ? "" : "s"
+                }`}
               </span>
             </div>
 
@@ -374,16 +469,17 @@ export function ReviewPage({
               ) : (
                 <ul className="mt-3 divide-y divide-line border-b border-line">
                   {items.map((point) => (
-                    <PointCard
-                      key={point.id}
-                      point={point}
-                      originalText={originalText}
-                      replyText={replyText}
-                      clauses={clauses}
-                      startEditing={point.id === justAddedId}
-                      onChange={onUpdate}
-                      onDelete={() => onDelete(point.id)}
-                    />
+                    <div key={point.id} id={`point-${point.id}`}>
+                      <PointCard
+                        point={point}
+                        originalText={originalText}
+                        replyText={replyText}
+                        clauses={clauses}
+                        startEditing={point.id === justAddedId}
+                        onChange={onUpdate}
+                        onDelete={() => onDelete(point.id)}
+                      />
+                    </div>
                   ))}
                 </ul>
               )}

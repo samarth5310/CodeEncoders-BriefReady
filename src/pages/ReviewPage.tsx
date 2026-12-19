@@ -319,7 +319,11 @@ export function ReviewPage({
                       <span className="text-body font-medium text-ink">{con.summary}</span>
                     </div>
                     <p className="mt-1.5 text-small text-muted">
-                      &ldquo;{con.firstQuote}&rdquo; &rarr; &ldquo;{con.secondQuote}&rdquo; ({con.secondSpeaker})
+                      {con.turns && con.turns.length > 0
+                        ? con.turns
+                            .map((turn) => `“${turn.quote}” (${turn.speaker}${turn.timestamp ? `, ${turn.timestamp}` : ""})`)
+                            .join(" → ")
+                        : `“${con.firstQuote}” (${con.firstSpeaker}) → “${con.secondQuote}” (${con.secondSpeaker})`}
                     </p>
                   </div>
                 ))}

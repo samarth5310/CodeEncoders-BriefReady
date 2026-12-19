@@ -38,18 +38,18 @@ export function SnapshotPage({ payload, error, onExitToApp }: SnapshotPageProps)
         <header className="masthead">
           <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-4 sm:px-6">
             <BrandLogo />
-            <SecondaryButton onClick={onExitToApp}>Create your own brief</SecondaryButton>
+            <SecondaryButton onClick={onExitToApp}>{t.createYourOwnBrief}</SecondaryButton>
           </div>
         </header>
         <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-12 sm:px-6">
           <Card>
-            <h1 className="text-h1 text-bad">Unable to open snapshot link</h1>
+            <h1 className="text-h1 text-bad">{t.snapshotErrorTitle}</h1>
             <p className="mt-3 text-body text-ink">
               {error ??
                 "This link looks incomplete or damaged. Ask the sender to copy it again, or open BriefReady to create your own brief."}
             </p>
             <div className="mt-6">
-              <PrimaryButton onClick={onExitToApp}>Open BriefReady</PrimaryButton>
+              <PrimaryButton onClick={onExitToApp}>{t.openBriefReady}</PrimaryButton>
             </div>
           </Card>
         </main>
@@ -92,13 +92,43 @@ export function SnapshotPage({ payload, error, onExitToApp }: SnapshotPageProps)
               ))}
             </div>
             <button type="button" onClick={onExitToApp} className="masthead-link">
-              Create your own brief
+              {t.createYourOwnBrief}
             </button>
           </div>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
+        {payload.proposalSummary?.studio &&
+        (payload.proposalSummary.studio.name ||
+          payload.proposalSummary.studio.tagline ||
+          payload.proposalSummary.studio.contact ||
+          payload.proposalSummary.studio.logoDataUrl) ? (
+          <div className="mb-6 flex items-start gap-3 border-b border-line pb-4">
+            {payload.proposalSummary.studio.logoDataUrl ? (
+              <img
+                src={payload.proposalSummary.studio.logoDataUrl}
+                alt="Studio logo"
+                className="h-10 w-10 shrink-0 object-contain"
+              />
+            ) : null}
+            <div>
+              {payload.proposalSummary.studio.name ? (
+                <p className="text-h2 text-ink">{payload.proposalSummary.studio.name}</p>
+              ) : null}
+              {payload.proposalSummary.studio.tagline ? (
+                <p className="text-small text-muted">{payload.proposalSummary.studio.tagline}</p>
+              ) : null}
+              {payload.proposalSummary.studio.contact ? (
+                <p className="text-small text-muted">{payload.proposalSummary.studio.contact}</p>
+              ) : null}
+              {payload.proposalSummary.studio.logoOmittedForLength ? (
+                <p className="mt-1 text-small text-muted">{t.logoOmittedNote}</p>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
         <PageHeader
           title={payload.title}
           subtitle={`${t.snapshotHeading} · ${versionLine}`}

@@ -3,10 +3,19 @@ import type { ReviewPoint } from "../types";
 import { calculateReadiness, openQuestions, type ContradictionInput } from "./insights";
 import { deriveClientTitle } from "./proposal";
 
+export interface SnapshotStudioHeader {
+  name?: string;
+  tagline?: string;
+  contact?: string;
+  logoDataUrl?: string;
+  logoOmittedForLength?: boolean;
+}
+
 export interface SnapshotProposalSummary {
   version: number;
   budgetText?: string;
   deadlineText?: string;
+  studio?: SnapshotStudioHeader;
 }
 
 export interface SnapshotPayload {
@@ -49,7 +58,8 @@ export function buildSnapshotPayload(
     contradictions?: ContradictionInput[];
   },
 ): SnapshotPayload {
-  const readiness = calculateReadiness(points);
+  const highContradictions = options?.contradictions?.filter((c) => c.severity === "high").length ?? 0;
+  const readiness = calculateReadiness(points, highContradictions);
   const shouldTrim = options?.trimQuotes === true;
 
   const confirmed = points
@@ -81,6 +91,7 @@ export function buildSnapshotPayload(
       version: Math.max(1, proposalSummary.version),
       budgetText: hasConfirmedBudget ? proposalSummary.budgetText : undefined,
       deadlineText: hasConfirmedDeadline ? proposalSummary.deadlineText : undefined,
+      ...(proposalSummary.studio ? { studio: proposalSummary.studio } : {}),
     };
   }
 

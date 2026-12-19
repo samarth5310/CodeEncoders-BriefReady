@@ -82,6 +82,13 @@ export function BriefPage({
   const [showProposalPreview, setShowProposalPreview] = useState(false);
 
   useEffect(() => {
+    setNameDraft(profile?.name ?? "");
+    setTaglineDraft(profile?.tagline ?? "");
+    setContactDraft(profile?.contact ?? "");
+    setLogoDraft(profile?.logoDataUrl);
+  }, [profile]);
+
+  useEffect(() => {
     if (!onBuildSnapshotLink) return;
     let cancelled = false;
     void onBuildSnapshotLink(false).then((url) => {
@@ -90,7 +97,8 @@ export function BriefPage({
     return () => {
       cancelled = true;
     };
-  }, [onBuildSnapshotLink, brief, lang, proposalVersion]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [brief, lang, proposalVersion, profile?.name, profile?.tagline, profile?.contact, profile?.logoDataUrl]);
 
   const handleCopySnapshot = async (trimQuotes = false) => {
     if (!onBuildSnapshotLink) return;
@@ -104,7 +112,7 @@ export function BriefPage({
     if (!file) return;
     setLogoError(null);
     if (file.size > 200 * 1024) {
-      setLogoError("Logo image must be under 200 KB.");
+      setLogoError(t.logoTooLargeError);
       return;
     }
     const reader = new FileReader();
@@ -146,7 +154,7 @@ export function BriefPage({
             ) : null}
             {onGenerateProposalPdf ? (
               <PrimaryButton className="min-h-[40px] px-4 text-small" onClick={onGenerateProposalPdf}>
-                {t.generateProposalPdf} (v{Math.max(1, proposalVersion || 1)})
+                {t.generateProposalPdf} (v{previewProposalData?.version ?? Math.max(1, proposalVersion || 1)})
               </PrimaryButton>
             ) : null}
           </div>
@@ -247,7 +255,7 @@ export function BriefPage({
 
       {lastProposalMeta ? (
         <p className="mt-2 text-small text-muted">
-          Last generated: Proposal v{lastProposalMeta.version} &middot; {lastProposalMeta.date} &middot;{" "}
+          {t.lastGeneratedLabel}: {t.proposalVersionLabel} v{lastProposalMeta.version} &middot; {lastProposalMeta.date} &middot;{" "}
           {BRIEF_I18N[lastProposalMeta.language].langName}
         </p>
       ) : null}
@@ -264,17 +272,16 @@ export function BriefPage({
         <div className="mt-8 grid grid-cols-12 gap-6">
           {onBuildSnapshotLink ? (
             <section className="col-span-12 border border-line bg-surface p-5 md:col-span-7">
-              <p className="eyebrow">Zero-backend shareable link</p>
+              <p className="eyebrow">{t.zeroBackendEyebrow}</p>
               <h2 className="mt-1 text-h2">{t.shareableSnapshotHeading}</h2>
-              <p className="mt-1 text-small text-muted">
-                Encodes the read-only brief, proposal summary, and open questions into a{" "}
-                <code>#s=</code> URL hash. No server, account, or database required.
-              </p>
+              <p className="mt-1 text-small text-muted">{t.snapshotCardDesc}</p>
               {snapshotUrl ? (
                 <div className="mt-3">
                   <div className="flex items-center justify-between text-small text-muted">
-                    <label htmlFor="snapshot-url-field">Snapshot URL</label>
-                    <span className="tabular-nums">{snapshotUrl.length} chars</span>
+                    <label htmlFor="snapshot-url-field">{t.snapshotUrlLabel}</label>
+                    <span className="tabular-nums">
+                      {snapshotUrl.length} {t.charsLabel}
+                    </span>
                   </div>
                   <input
                     id="snapshot-url-field"
@@ -302,9 +309,7 @@ export function BriefPage({
                   </a>
                 ) : null}
               </div>
-              <p className="mt-2 text-small text-muted">
-                WhatsApp share sends the link as text only (wa.me cannot attach PDFs).
-              </p>
+              <p className="mt-2 text-small text-muted">{t.whatsAppTextOnlyNote}</p>
               {snapshotUrl.length > SNAPSHOT_MAX_URL_LENGTH ? (
                 <div role="alert" className="mt-3 border-l-2 border-warnline bg-warnbg p-3 text-small text-ink">
                   <p className="font-medium">{t.longSnapshotWarning}</p>
@@ -318,7 +323,7 @@ export function BriefPage({
                       className="min-h-[36px] px-3 text-small"
                       onClick={() => void handleCopySnapshot(true)}
                     >
-                      Copy shorter link (trim quotes)
+                      {t.copyShorterLink}
                     </PrimaryButton>
                   </div>
                 </div>
@@ -347,14 +352,14 @@ export function BriefPage({
                       </div>
                     </div>
                   ) : (
-                    <p className="mt-1 text-body font-medium text-ink">No studio header saved</p>
+                    <p className="mt-1 text-body font-medium text-ink">{t.noStudioHeaderSaved}</p>
                   )}
                 </div>
                 <SecondaryButton
                   className="min-h-[36px] shrink-0 whitespace-nowrap px-3 text-small"
                   onClick={() => setProfileOpen((o) => !o)}
                 >
-                  {profileOpen ? "Close" : profile?.name ? t.editHeader : t.addHeader}
+                  {profileOpen ? t.closeLabel : profile?.name || profile?.logoDataUrl ? t.editHeader : t.addHeader}
                 </SecondaryButton>
               </div>
               {profileOpen ? (
@@ -362,30 +367,30 @@ export function BriefPage({
                   <input
                     type="text"
                     className="field py-2 text-small"
-                    placeholder="Freelancer or studio name (e.g. Axovent Studio)"
-                    aria-label="Freelancer or studio name"
+                    placeholder={t.studioNamePlaceholder}
+                    aria-label={t.studioNamePlaceholder}
                     value={nameDraft}
                     onChange={(e) => setNameDraft(e.target.value)}
                   />
                   <input
                     type="text"
                     className="field py-2 text-small"
-                    placeholder="Tagline (optional)"
-                    aria-label="Studio tagline"
+                    placeholder={t.studioTaglinePlaceholder}
+                    aria-label={t.studioTaglinePlaceholder}
                     value={taglineDraft}
                     onChange={(e) => setTaglineDraft(e.target.value)}
                   />
                   <input
                     type="text"
                     className="field py-2 text-small"
-                    placeholder="Contact phone / email (optional)"
-                    aria-label="Studio contact"
+                    placeholder={t.studioContactPlaceholder}
+                    aria-label={t.studioContactPlaceholder}
                     value={contactDraft}
                     onChange={(e) => setContactDraft(e.target.value)}
                   />
                   <div>
                     <label className="text-small font-medium text-muted">
-                      Studio logo (optional, max 200 KB)
+                      {t.studioLogoLabel}
                       <input
                         type="file"
                         accept="image/*"
@@ -406,7 +411,7 @@ export function BriefPage({
                           className="text-small text-bad underline"
                           onClick={() => setLogoDraft(undefined)}
                         >
-                          Remove logo
+                          {t.removeLogo}
                         </button>
                       </div>
                     ) : null}
@@ -424,7 +429,7 @@ export function BriefPage({
                         setProfileOpen(false);
                       }}
                     >
-                      Save header
+                      {t.saveHeader}
                     </PrimaryButton>
                     <SecondaryButton
                       className="min-h-[36px] px-3 text-small"
@@ -438,7 +443,7 @@ export function BriefPage({
                         setProfileOpen(false);
                       }}
                     >
-                      Clear
+                      {t.clearHeader}
                     </SecondaryButton>
                   </div>
                 </div>

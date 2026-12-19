@@ -501,21 +501,54 @@ export default function App() {
   };
 
   const handleBuildSnapshotLink = async (trimQuotes = false): Promise<string> => {
-    const proposalData = proposalVersion > 0 ? buildProposalData(points, profile, outputLang, proposalVersion) : null;
-    const summary = proposalData
+    const sig = proposalContentSignature(points, profile);
+    const activeVer =
+      proposalVersion > 0 ? proposalVersion : lastProposalSig && sig === lastProposalSig ? 1 : 0;
+    const proposalData = activeVer > 0 ? buildProposalData(points, profile, outputLang, activeVer) : null;
+    const origin = typeof window !== "undefined" ? window.location.origin : "https://briefready-ochre.vercel.app";
+
+    const studioBase = profile
       ? {
-          version: proposalData.version,
-          budgetText: proposalData.budget?.amountText,
-          deadlineText: proposalData.deadline?.dateText,
+          name: profile.name || undefined,
+          tagline: profile.tagline || undefined,
+          contact: profile.contact || undefined,
         }
       : undefined;
-    const payload = buildSnapshotPayload(points, outputLang, summary, {
-      trimQuotes,
-      contradictions,
-    });
-    const token = await encodeSnapshot(payload);
-    const origin = typeof window !== "undefined" ? window.location.origin : "https://briefready-ochre.vercel.app";
-    return buildSnapshotUrl(origin, token);
+
+    const buildWithStudio = async (studio?: {
+      name?: string;
+      tagline?: string;
+      contact?: string;
+      logoDataUrl?: string;
+      logoOmittedForLength?: boolean;
+    }) => {
+      const summary =
+        proposalData || studio
+          ? {
+              version: proposalData?.version ?? 1,
+              budgetText: proposalData?.budget?.amountText,
+              deadlineText: proposalData?.deadline?.dateText,
+              ...(studio ? { studio } : {}),
+            }
+          : undefined;
+      const payload = buildSnapshotPayload(points, outputLang, summary, {
+        trimQuotes,
+        contradictions,
+      });
+      const token = await encodeSnapshot(payload);
+      return buildSnapshotUrl(origin, token);
+    };
+
+    // Embed uploaded logo directly in snapshot link when it fits safely in a shareable URL
+    if (!trimQuotes && profile?.logoDataUrl && studioBase) {
+      const withLogo = await buildWithStudio({ ...studioBase, logoDataUrl: profile.logoDataUrl });
+      if (withLogo.length <= 1800) {
+        return withLogo;
+      }
+      return buildWithStudio({ ...studioBase, logoOmittedForLength: true });
+    }
+
+    return buildWithStudio(studioBase);
   };
 
   const exitSnapshotMode = () => {

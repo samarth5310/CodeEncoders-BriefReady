@@ -87,6 +87,27 @@ export interface BriefDictionary {
   addHeader: string;
   editHeader: string;
   longSnapshotWarning: string;
+  zeroBackendEyebrow: string;
+  snapshotCardDesc: string;
+  snapshotUrlLabel: string;
+  charsLabel: string;
+  whatsAppTextOnlyNote: string;
+  copyShorterLink: string;
+  noStudioHeaderSaved: string;
+  closeLabel: string;
+  studioLogoLabel: string;
+  studioNamePlaceholder: string;
+  studioTaglinePlaceholder: string;
+  studioContactPlaceholder: string;
+  saveHeader: string;
+  clearHeader: string;
+  removeLogo: string;
+  lastGeneratedLabel: string;
+  logoTooLargeError: string;
+  logoOmittedNote: string;
+  createYourOwnBrief: string;
+  snapshotErrorTitle: string;
+  openBriefReady: string;
 }
 
 export const BRIEF_I18N: Record<OutputLang, BriefDictionary> = {
@@ -172,6 +193,27 @@ export const BRIEF_I18N: Record<OutputLang, BriefDictionary> = {
     addHeader: "Add header",
     editHeader: "Edit",
     longSnapshotWarning: "Long link — some apps may truncate it; send the Proposal PDF instead.",
+    zeroBackendEyebrow: "Zero-backend shareable link",
+    snapshotCardDesc: "Encodes the read-only brief, proposal summary, and open questions into a #s= URL hash. No server, account, or database required.",
+    snapshotUrlLabel: "Snapshot URL",
+    charsLabel: "chars",
+    whatsAppTextOnlyNote: "WhatsApp share sends the link as text only (wa.me cannot attach PDFs).",
+    copyShorterLink: "Copy shorter link (trim quotes)",
+    noStudioHeaderSaved: "No studio header saved",
+    closeLabel: "Close",
+    studioLogoLabel: "Studio logo (optional, max 200 KB)",
+    studioNamePlaceholder: "Freelancer or studio name (e.g. Axovent Studio)",
+    studioTaglinePlaceholder: "Tagline (optional)",
+    studioContactPlaceholder: "Contact phone / email (optional)",
+    saveHeader: "Save header",
+    clearHeader: "Clear",
+    removeLogo: "Remove logo",
+    lastGeneratedLabel: "Last generated",
+    logoTooLargeError: "Logo image must be under 200 KB.",
+    logoOmittedNote: "Logo shown in Proposal PDF (omitted from link to keep URL short).",
+    createYourOwnBrief: "Create your own brief",
+    snapshotErrorTitle: "Snapshot link is invalid or corrupted",
+    openBriefReady: "Open BriefReady",
   },
   hi: {
     langName: "हिन्दी",
@@ -255,6 +297,27 @@ export const BRIEF_I18N: Record<OutputLang, BriefDictionary> = {
     addHeader: "हेडर जोड़ें",
     editHeader: "संपादित करें",
     longSnapshotWarning: "लंबा लिंक — कुछ ऐप इसे काट सकते हैं; इसके बजाय प्रस्ताव PDF भेजें।",
+    zeroBackendEyebrow: "बिना-सर्वर शेयर करने योग्य लिंक",
+    snapshotCardDesc: "केवल-पठनीय ब्रीफ, प्रस्ताव सारांश और खुले प्रश्नों को #s= URL हैश में संकलित करता है। कोई सर्वर, खाता या डेटाबेस नहीं।",
+    snapshotUrlLabel: "स्नैपशॉट URL",
+    charsLabel: "अक्षर",
+    whatsAppTextOnlyNote: "WhatsApp शेयर लिंक को केवल टेक्स्ट के रूप में भेजता है (wa.me PDF संलग्न नहीं कर सकता)।",
+    copyShorterLink: "छोटा लिंक कॉपी करें (उद्धरण संक्षिप्त)",
+    noStudioHeaderSaved: "कोई स्टूडियो हेडर सहेजा नहीं गया",
+    closeLabel: "बंद करें",
+    studioLogoLabel: "स्टूडियो लोगो (वैकल्पिक, अधिकतम 200 KB)",
+    studioNamePlaceholder: "फ्रीलांसर या स्टूडियो का नाम (जैसे Axovent Studio)",
+    studioTaglinePlaceholder: "टैगलाइन (वैकल्पिक)",
+    studioContactPlaceholder: "संपर्क फ़ोन / ईमेल (वैकल्पिक)",
+    saveHeader: "हेडर सहेजें",
+    clearHeader: "हटाएँ",
+    removeLogo: "लोगो हटाएँ",
+    lastGeneratedLabel: "अंतिम बार निर्मित",
+    logoTooLargeError: "लोगो छवि 200 KB से कम होनी चाहिए।",
+    logoOmittedNote: "लोगो प्रस्ताव PDF में दिखाया गया है (लिंक छोटा रखने के लिए URL में शामिल नहीं)।",
+    createYourOwnBrief: "अपना ब्रीफ बनाएँ",
+    snapshotErrorTitle: "स्नैपशॉट लिंक अमान्य या क्षतिग्रस्त है",
+    openBriefReady: "BriefReady खोलें",
   },
   kn: {
     langName: "ಕನ್ನಡ",
@@ -338,6 +401,27 @@ export const BRIEF_I18N: Record<OutputLang, BriefDictionary> = {
     addHeader: "ಹೆಡರ್ ಸೇರಿಸಿ",
     editHeader: "ಸಂಪಾದಿಸಿ",
     longSnapshotWarning: "ಉದ್ದವಾದ ಲಿಂಕ್ — ಕೆಲವು ಅಪ್ಲಿಕೇಶನ್‌ಗಳು ಇದನ್ನು ಕತ್ತರಿಸಬಹುದು; ಬದಲಿಗೆ ಪ್ರಸ್ತಾವನೆ PDF ಕಳುಹಿಸಿ.",
+    zeroBackendEyebrow: "ಸರ್ವರ್-ರಹಿತ ಹಂಚಿಕೆ ಲಿಂಕ್",
+    snapshotCardDesc: "ಓದಲು-ಮಾತ್ರ ಬ್ರೀಫ್, ಪ್ರಸ್ತಾವನೆ ಸಾರಾಂಶ ಮತ್ತು ಬಾಕಿ ಪ್ರಶ್ನೆಗಳನ್ನು #s= URL ಹ್ಯಾಶ್‌ನಲ್ಲಿ ಸಂಗ್ರಹಿಸುತ್ತದೆ. ಸರ್ವರ್, ಖಾತೆ ಅಥವಾ ಡೇಟಾಬೇಸ್ ಅಗತ್ಯವಿಲ್ಲ.",
+    snapshotUrlLabel: "ಸ್ನ್ಯಾಪ್‌ಶಾಟ್ URL",
+    charsLabel: "ಅಕ್ಷರಗಳು",
+    whatsAppTextOnlyNote: "WhatsApp ಹಂಚಿಕೆ ಲಿಂಕ್ ಅನ್ನು ಪಠ್ಯವಾಗಿ ಮಾತ್ರ ಕಳುಹಿಸುತ್ತದೆ (wa.me PDF ಲಗತ್ತಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ).",
+    copyShorterLink: "ಚಿಕ್ಕ ಲಿಂಕ್ ನಕಲಿಸಿ (ಉಲ್ಲೇಖಗಳನ್ನು ಸಂಕ್ಷಿಪ್ತಗೊಳಿಸಿ)",
+    noStudioHeaderSaved: "ಯಾವುದೇ ಸ್ಟುಡಿಯೋ ಹೆಡರ್ ಉಳಿಸಿಲ್ಲ",
+    closeLabel: "ಮುಚ್ಚಿ",
+    studioLogoLabel: "ಸ್ಟುಡಿಯೋ ಲೋಗೋ (ಐಚ್ಛಿಕ, ಗರಿಷ್ಠ 200 KB)",
+    studioNamePlaceholder: "ಫ್ರೀಲ್ಯಾನ್ಸರ್ ಅಥವಾ ಸ್ಟುಡಿಯೋ ಹೆಸರು (ಉದಾ. Axovent Studio)",
+    studioTaglinePlaceholder: "ಟ್ಯಾಗ್‌ಲೈನ್ (ಐಚ್ಛಿಕ)",
+    studioContactPlaceholder: "ಸಂಪರ್ಕ ಫೋನ್ / ಇಮೇಲ್ (ಐಚ್ಛಿಕ)",
+    saveHeader: "ಹೆಡರ್ ಉಳಿಸಿ",
+    clearHeader: "ತೆರವುಗೊಳಿಸಿ",
+    removeLogo: "ಲೋಗೋ ತೆಗೆದುಹಾಕಿ",
+    lastGeneratedLabel: "ಕೊನೆಯದಾಗಿ ರಚಿಸಿದ್ದು",
+    logoTooLargeError: "ಲೋಗೋ ಚಿತ್ರ 200 KB ಗಿಂತ ಕಡಿಮೆಯಿರಬೇಕು.",
+    logoOmittedNote: "ಲೋಗೋ ಪ್ರಸ್ತಾವನೆ PDF ನಲ್ಲಿ ತೋರಿಸಲಾಗಿದೆ (ಲಿಂಕ್ ಚಿಕ್ಕದಾಗಿಡಲು URL ನಿಂದ ಹೊರಗಿಡಲಾಗಿದೆ).",
+    createYourOwnBrief: "ನಿಮ್ಮ ಸ್ವಂತ ಬ್ರೀಫ್ ರಚಿಸಿ",
+    snapshotErrorTitle: "ಸ್ನ್ಯಾಪ್‌ಶಾಟ್ ಲಿಂಕ್ ಅಮಾನ್ಯವಾಗಿದೆ ಅಥವಾ ಹಾನಿಗೊಳಗಾಗಿದೆ",
+    openBriefReady: "BriefReady ತೆರೆಯಿರಿ",
   },
 };
 
@@ -538,6 +622,15 @@ export function translatePointTitle(title: string, lang: OutputLang): string {
     const prefix = lang === "hi" ? "हटाया गया / स्थगित" : "ಹೊರಗಿಡಲಾಗಿದೆ / ಮುಂದೂಡಲಾಗಿದೆ";
     return `${prefix} (${translatedInner})`;
   }
+  if (title.startsWith("Excluded: ")) {
+    const inner = title.slice("Excluded: ".length);
+    const translatedInner = inner
+      .replace(/Online ordering/gi, TITLE_I18N[lang]["Online ordering"] ?? "Online ordering")
+      .replace(/Online payment/gi, TITLE_I18N[lang]["Online payment"] ?? "Online payment")
+      .replace(/\bpage\b/gi, lang === "hi" ? "पेज" : "ಪುಟ");
+    const prefix = lang === "hi" ? "बाहर रखा गया" : "ಹೊರಗಿಡಲಾಗಿದೆ";
+    return `${prefix}: ${translatedInner}`;
+  }
   if (title.startsWith("Client (") && title.endsWith(")")) {
     const inner = title.slice("Client (".length, -1)
       .replace(/\btext\b/gi, lang === "hi" ? "टेक्स्ट" : "ಪಠ್ಯ")
@@ -553,11 +646,23 @@ export function translatePointTitle(title: string, lang: OutputLang): string {
     return lang === "hi" ? `${cleaned} तक लाइव` : `${cleaned} ಒಳಗೆ ಲೈವ್`;
   }
   if (/^Revisions:\s*/i.test(title)) {
-    const val = title.replace(/^Revisions:\s*/i, "");
+    const val = title
+      .replace(/^Revisions:\s*/i, "")
+      .replace(/\btwo\b/gi, lang === "hi" ? "दो" : "ಎರಡು")
+      .replace(/\bthree\b/gi, lang === "hi" ? "तीन" : "ಮೂರು")
+      .replace(/\bone\b/gi, lang === "hi" ? "एक" : "ಒಂದು")
+      .replace(/\brounds?\s+of\s+revisions?\b/gi, lang === "hi" ? "राउंड संशोधन" : "ಸುತ್ತಿನ ತಿದ್ದುಪಡಿಗಳು")
+      .replace(/\brounds?\b/gi, lang === "hi" ? "राउंड" : "ಸುತ್ತುಗಳು")
+      .replace(/\brevisions?\b/gi, lang === "hi" ? "संशोधन" : "ತಿದ್ದುಪಡಿಗಳು");
     return `${BRIEF_I18N[lang].revisionsLabel}: ${val}`;
   }
   if (/^Approval:\s*/i.test(title)) {
-    const val = title.replace(/^Approval:\s*/i, "");
+    const val = title
+      .replace(/^Approval:\s*/i, "")
+      .replace(/\bfinal approval by me\b/gi, lang === "hi" ? "मेरी अंतिम स्वीकृति" : "ನನ್ನ ಅಂತಿಮ ಅನುಮೋದನೆ")
+      .replace(/\bdaughter will approve\b/gi, lang === "hi" ? "बेटी स्वीकृति देंगी" : "ಮಗಳು ಅನುಮೋದಿಸುತ್ತಾರೆ")
+      .replace(/\bwill approve\b/gi, lang === "hi" ? "स्वीकृति देंगे" : "ಅನುಮೋದಿಸುತ್ತಾರೆ")
+      .replace(/\bapproved by\b/gi, lang === "hi" ? "स्वीकृतकर्ता:" : "ಅನುಮೋದಿಸುವವರು:");
     return `${BRIEF_I18N[lang].approvalLabel}: ${val}`;
   }
   if (/\(approx\.\)/i.test(title)) {

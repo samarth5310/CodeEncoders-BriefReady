@@ -11,7 +11,7 @@ import type { ReadinessLabel } from "../engine/insights";
 import type { SnapshotPayload } from "../engine/snapshot";
 import type { ReviewPoint } from "../types";
 import { BrandLogo, BrandMark } from "../ui/BrandLogo";
-import { PrimaryButton, SecondaryButton } from "../ui/Button";
+import { PrimaryButton } from "../ui/Button";
 import { Card, PageHeader, Pill } from "../ui/Card";
 import { PointCard } from "../ui/PointCard";
 import { RiskBadge, ScoreRing } from "../ui/ScoreRing";
@@ -38,7 +38,9 @@ export function SnapshotPage({ payload, error, onExitToApp }: SnapshotPageProps)
         <header className="masthead">
           <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-4 sm:px-6">
             <BrandLogo />
-            <SecondaryButton onClick={onExitToApp}>{t.createYourOwnBrief}</SecondaryButton>
+            <button type="button" onClick={onExitToApp} className="masthead-link">
+              {t.createYourOwnBrief}
+            </button>
           </div>
         </header>
         <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-12 sm:px-6">
@@ -83,8 +85,8 @@ export function SnapshotPage({ payload, error, onExitToApp }: SnapshotPageProps)
                   type="button"
                   aria-pressed={lang === item.code}
                   onClick={() => setLang(item.code)}
-                  className={`min-h-[36px] px-2.5 text-small font-medium ${
-                    lang === item.code ? "chip chip-active" : "chip"
+                  className={`min-h-[36px] border px-3 text-small font-medium transition-colors ${
+                    lang === item.code ? "chip-active" : "masthead-chip"
                   }`}
                 >
                   {item.label}

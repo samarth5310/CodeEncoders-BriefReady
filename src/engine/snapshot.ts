@@ -138,18 +138,24 @@ function base64UrlToBytes(token: string): Uint8Array {
 async function gzipBytes(bytes: Uint8Array): Promise<Uint8Array> {
   const cs = new CompressionStream("gzip");
   const writer = cs.writable.getWriter();
-  await writer.write(bytes as unknown as BufferSource);
-  await writer.close();
-  const buf = await new Response(cs.readable).arrayBuffer();
+  const readPromise = new Response(cs.readable).arrayBuffer();
+  const writePromise = (async () => {
+    await writer.write(bytes as unknown as BufferSource);
+    await writer.close();
+  })();
+  const [buf] = await Promise.all([readPromise, writePromise]);
   return new Uint8Array(buf);
 }
 
 async function gunzipBytes(bytes: Uint8Array): Promise<Uint8Array> {
   const ds = new DecompressionStream("gzip");
   const writer = ds.writable.getWriter();
-  await writer.write(bytes as unknown as BufferSource);
-  await writer.close();
-  const buf = await new Response(ds.readable).arrayBuffer();
+  const readPromise = new Response(ds.readable).arrayBuffer();
+  const writePromise = (async () => {
+    await writer.write(bytes as unknown as BufferSource);
+    await writer.close();
+  })();
+  const [buf] = await Promise.all([readPromise, writePromise]);
   return new Uint8Array(buf);
 }
 

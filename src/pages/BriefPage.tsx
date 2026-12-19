@@ -79,6 +79,7 @@ export function BriefPage({
   const [logoDraft, setLogoDraft] = useState<string | undefined>(profile?.logoDataUrl);
   const [logoError, setLogoError] = useState<string | null>(null);
   const [snapshotUrl, setSnapshotUrl] = useState<string>("");
+  const [snapshotError, setSnapshotError] = useState<string | null>(null);
   const [showProposalPreview, setShowProposalPreview] = useState(false);
 
   useEffect(() => {
@@ -91,20 +92,40 @@ export function BriefPage({
   useEffect(() => {
     if (!onBuildSnapshotLink) return;
     let cancelled = false;
-    void onBuildSnapshotLink(false).then((url) => {
-      if (!cancelled) setSnapshotUrl(url);
-    });
+    setSnapshotError(null);
+    void onBuildSnapshotLink(false)
+      .then((url) => {
+        if (!cancelled) {
+          setSnapshotUrl(url);
+          setSnapshotError(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSnapshotError("Could not generate snapshot link in this browser. Use Proposal PDF instead.");
+        }
+      });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [brief, lang, proposalVersion, profile?.name, profile?.tagline, profile?.contact, profile?.logoDataUrl]);
+  }, [brief, lang, proposalVersion, toConfirm.length, profile?.name, profile?.tagline, profile?.contact, profile?.logoDataUrl]);
 
-  const handleCopySnapshot = async (trimQuotes = false) => {
+  const handleCopySnapshot = (trimQuotes = false) => {
     if (!onBuildSnapshotLink) return;
-    const url = trimQuotes ? await onBuildSnapshotLink(true) : snapshotUrl || (await onBuildSnapshotLink(false));
-    setSnapshotUrl(url);
-    onCopy(url, "snapshot");
+    if (!trimQuotes && snapshotUrl) {
+      onCopy(snapshotUrl, "snapshot");
+      return;
+    }
+    setSnapshotError(null);
+    void onBuildSnapshotLink(trimQuotes)
+      .then((url) => {
+        setSnapshotUrl(url);
+        onCopy(url, "snapshot");
+      })
+      .catch(() => {
+        setSnapshotError("Could not generate snapshot link in this browser. Use Proposal PDF instead.");
+      });
   };
 
   const handleLogoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -275,7 +296,11 @@ export function BriefPage({
               <p className="eyebrow">{t.zeroBackendEyebrow}</p>
               <h2 className="mt-1 text-h2">{t.shareableSnapshotHeading}</h2>
               <p className="mt-1 text-small text-muted">{t.snapshotCardDesc}</p>
-              {snapshotUrl ? (
+              {snapshotError ? (
+                <p role="alert" className="mt-3 text-small text-bad">
+                  {snapshotError}
+                </p>
+              ) : snapshotUrl ? (
                 <div className="mt-3">
                   <div className="flex items-center justify-between text-small text-muted">
                     <label htmlFor="snapshot-url-field">{t.snapshotUrlLabel}</label>
@@ -292,9 +317,16 @@ export function BriefPage({
                     className="field mt-1 py-1.5 font-mono text-small"
                   />
                 </div>
+              ) : (
+                <p className="mt-3 text-small text-muted">Generating snapshot link&hellip;</p>
+              )}
+              {copyFailed === "snapshot" ? (
+                <p role="alert" className="mt-2 text-small text-bad">
+                  Copy failed &mdash; select the Snapshot URL above and copy manually.
+                </p>
               ) : null}
               <div className="mt-4 flex flex-wrap items-center gap-3">
-                <SecondaryButton onClick={() => void handleCopySnapshot(false)}>
+                <SecondaryButton onClick={() => handleCopySnapshot(false)}>
                   <CopyIcon />
                   {copied === "snapshot" ? t.copiedCheck : t.copySnapshotLink}
                 </SecondaryButton>
@@ -321,7 +353,7 @@ export function BriefPage({
                     ) : null}
                     <PrimaryButton
                       className="min-h-[36px] px-3 text-small"
-                      onClick={() => void handleCopySnapshot(true)}
+                      onClick={() => handleCopySnapshot(true)}
                     >
                       {t.copyShorterLink}
                     </PrimaryButton>

@@ -216,6 +216,18 @@
     border-color: color-mix(in srgb, var(--invert-fg) 35%, transparent);
   }
 
+  .masthead-chip {
+    border-color: color-mix(in srgb, var(--invert-fg) 45%, transparent);
+    background: transparent;
+    color: var(--invert-fg);
+  }
+
+  .masthead-chip:hover {
+    border-color: var(--red);
+    background: var(--red);
+    color: #ffffff;
+  }
+
   .eyebrow {
     @apply text-small font-medium uppercase tracking-[0.12em] text-accent;
   }

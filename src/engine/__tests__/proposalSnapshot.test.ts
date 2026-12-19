@@ -63,6 +63,27 @@ describe("Proposal Builder & Snapshot Codec (Improvement 3)", () => {
     }
   });
 
+  it("snapshot codec compresses and decompresses large payloads without deadlocking", async () => {
+    const payload: SnapshotPayload = {
+      v: 1,
+      generatedAt: "2026-12-19T00:00:00.000Z",
+      language: "en",
+      title: "Large Brief",
+      readiness: { score: 82, status: "Needs Clarification", risk: "Medium" },
+      confirmed: [
+        { category: "Scope", label: "Big quote", quote: "x".repeat(40000) },
+      ],
+      outOfScope: [],
+      openQuestions: [],
+    };
+    const token = await encodeSnapshot(payload);
+    const decoded = await decodeSnapshot(`#s=${token}`);
+    expect(decoded.ok).toBe(true);
+    if (decoded.ok) {
+      expect(decoded.payload.confirmed[0]?.quote.length).toBe(40000);
+    }
+  });
+
   it("corrupt hash returns an error, does not throw", async () => {
     const truncated = await decodeSnapshot("#s=gH4sIAAAAAAAAA");
     expect(truncated.ok).toBe(false);

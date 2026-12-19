@@ -539,11 +539,13 @@ export default function App() {
       return buildSnapshotUrl(origin, token);
     };
 
-    // Embed uploaded logo directly in snapshot link when it fits safely in a shareable URL
+    // Embed uploaded logo directly in snapshot link only when it can realistically fit in a shareable URL
     if (!trimQuotes && profile?.logoDataUrl && studioBase) {
-      const withLogo = await buildWithStudio({ ...studioBase, logoDataUrl: profile.logoDataUrl });
-      if (withLogo.length <= 1800) {
-        return withLogo;
+      if (profile.logoDataUrl.length <= 1400) {
+        const withLogo = await buildWithStudio({ ...studioBase, logoDataUrl: profile.logoDataUrl });
+        if (withLogo.length <= 1800) {
+          return withLogo;
+        }
       }
       return buildWithStudio({ ...studioBase, logoOmittedForLength: true });
     }
